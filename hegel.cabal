@@ -1,0 +1,179 @@
+cabal-version: 3.0
+name:          hegel
+version:       0.1.0
+synopsis:      Property-based testing powered by Hypothesis
+license:       MIT
+build-type:    Simple
+
+flag tasty
+  description: Build Tasty integration module
+  default:     False
+  manual:      True
+
+flag hspec
+  description: Build Hspec integration module
+  default:     False
+  manual:      True
+
+common shared
+  ghc-options:      -Wall -Wcompat -threaded
+  default-language: GHC2021
+
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules:
+    Hegel
+    Hegel.Client
+    Hegel.Conformance
+    Hegel.Connection
+    Hegel.Generator
+    Hegel.Generator.Collections
+    Hegel.Generator.Combinators
+    Hegel.Generator.Primitives
+    Hegel.Protocol
+    Hegel.Session
+
+  build-depends:
+    , aeson         >=2.1
+    , array         >=0.5
+    , async         >=2.2
+    , base          >=4.18  && <5
+    , bytestring    >=0.11
+    , cborg         >=0.2.9
+    , containers    >=0.6
+    , digest        >=0.0.2
+    , directory     >=1.3
+    , filepath      >=1.4
+    , process       >=1.6
+    , serialise     >=0.2
+    , stm           >=2.5
+    , text          >=2.0
+
+  if flag(tasty)
+    exposed-modules: Hegel.Tasty
+    build-depends:   tasty >=1.4
+
+  if flag(hspec)
+    exposed-modules: Hegel.Hspec
+    build-depends:
+      , hspec      >=2.10
+      , hspec-core >=2.10
+
+test-suite hegel-test
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Spec.hs
+  other-modules:
+    Hegel.ProtocolSpec
+    Hegel.ClientSpec
+    Hegel.IntegrationSpec
+
+  build-depends:
+    , base
+    , bytestring
+    , cborg
+    , hegel
+    , hspec
+    , process
+    , serialise
+    , stm
+    , text
+
+  build-tool-depends:
+    hspec-discover:hspec-discover
+
+executable test-booleans
+  import:         shared
+  hs-source-dirs: conformance
+  main-is:        TestBooleans.hs
+  build-depends:
+    , aeson
+    , base
+    , hegel
+    , text
+
+executable test-integers
+  import:         shared
+  hs-source-dirs: conformance
+  main-is:        TestIntegers.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , containers
+    , hegel
+    , text
+
+executable test-floats
+  import:         shared
+  hs-source-dirs: conformance
+  main-is:        TestFloats.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , containers
+    , hegel
+    , text
+
+executable test-text
+  import:         shared
+  hs-source-dirs: conformance
+  main-is:        TestText.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , containers
+    , hegel
+    , text
+
+executable test-binary
+  import:         shared
+  hs-source-dirs: conformance
+  main-is:        TestBinary.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , containers
+    , hegel
+    , text
+
+executable test-lists
+  import:         shared
+  hs-source-dirs: conformance
+  main-is:        TestLists.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , containers
+    , hegel
+    , text
+
+executable test-sampled-from
+  import:         shared
+  hs-source-dirs: conformance
+  main-is:        TestSampledFrom.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , containers
+    , hegel
+    , text
+
+executable test-hashmaps
+  import:         shared
+  hs-source-dirs: conformance
+  main-is:        TestHashmaps.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , containers
+    , hegel
+    , text

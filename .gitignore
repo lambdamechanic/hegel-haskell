@@ -1,0 +1,9 @@
+dist-newstyle/
+.hegel/
+bin/
+*.hi
+*.o
+*.dyn_hi
+*.dyn_o
+.pytest_cache/
+__pycache__/
