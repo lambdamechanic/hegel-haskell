@@ -32,7 +32,7 @@ module Hegel.Generator.Primitives
 
 import Codec.CBOR.Term (Term (..))
 import Data.ByteString (ByteString)
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text (Text)
 
 import Hegel.Generator (Generator (..))
@@ -151,8 +151,8 @@ floats opts =
   `seq`
   Basic (TMap pairs) extractFloat
   where
-    hasMin = maybe False (const True) (floatMinValue opts)
-    hasMax = maybe False (const True) (floatMaxValue opts)
+    hasMin = isJust (floatMinValue opts)
+    hasMax = isJust (floatMaxValue opts)
     effAllowNan = case floatAllowNan opts of
       Just v  -> v
       Nothing -> not hasMin && not hasMax
@@ -190,7 +190,7 @@ text minSize maxSize =
   `seq`
   Basic (TMap pairs) extractText
   where
-    ms = maybe 0 id minSize
+    ms = fromMaybe 0 minSize
     pairs = catMaybes
       [ Just (TString "type",     TString "string")
       , Just (TString "min_size", TInt ms)
@@ -215,7 +215,7 @@ binary minSize maxSize =
   `seq`
   Basic (TMap pairs) extractBytes
   where
-    ms = maybe 0 id minSize
+    ms = fromMaybe 0 minSize
     pairs = catMaybes
       [ Just (TString "type",     TString "binary")
       , Just (TString "min_size", TInt ms)

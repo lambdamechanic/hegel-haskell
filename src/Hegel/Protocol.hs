@@ -137,8 +137,7 @@ unpackWord32BE bs off =
 computeCRC32 :: ByteString -> Word32
 computeCRC32 = crc32
 
--- | Compute the CRC32 checksum over the concatenation of two byte strings
--- without allocating the concatenated string.
+-- | Compute the CRC32 checksum over the concatenation of two byte strings.
 computeCRC32Parts :: ByteString -> ByteString -> Word32
 computeCRC32Parts a b = crc32 (BS.append a b)
 

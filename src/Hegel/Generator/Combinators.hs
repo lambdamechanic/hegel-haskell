@@ -19,7 +19,8 @@ module Hegel.Generator.Combinators
   ) where
 
 import Codec.CBOR.Term (Term (..))
-import Data.Array (Array, listArray, (!))
+import Data.Array (listArray, (!))
+import Data.Maybe (catMaybes, isJust)
 import Data.Text (Text)
 
 import Hegel.Client (TestCase, generateFromSchema)
@@ -87,7 +88,7 @@ oneOf generators =
            draw tc (gens ! idx)
     else
       -- Tagged-tuple path
-      let justBasics = map (\(Just x) -> x) basics
+      let justBasics = catMaybes basics
           taggedSchemas = zipWith mkTaggedSchema [0..] (map fst justBasics)
           transforms    = listArray (0, length justBasics - 1) (map snd justBasics)
           dispatch raw = case raw of
@@ -99,9 +100,6 @@ oneOf generators =
            (TMap [(TString "one_of", TList taggedSchemas)])
            dispatch
   where
-    isJust (Just _) = True
-    isJust Nothing  = False
-
     n = length generators
 
     drawIndex :: Int -> TestCase -> IO Int

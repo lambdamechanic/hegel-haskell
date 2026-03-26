@@ -44,8 +44,6 @@ module Hegel.Client
   ) where
 
 import Codec.CBOR.Term (Term (..))
-import Codec.Serialise (serialise)
-import qualified Data.ByteString.Lazy as BSL
 import Control.Concurrent.MVar
 import Control.Exception
 import Control.Monad (when, unless, void)
@@ -57,7 +55,7 @@ import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
 
 import Hegel.Connection
-import Hegel.Protocol hiding (extractInt, extractFloat, extractBool, extractText, extractBytes, extractList, extractMap)
+import Hegel.Protocol (encodeTerm, extractInt, extractMap, extractText)
 
 
 -- ---------------------------------------------------------------------------
@@ -211,7 +209,7 @@ data TestCase = TestCase
 
 -- | Supported protocol version range.
 supportedProtocolLo :: Double
-supportedProtocolLo = 0.1
+supportedProtocolLo = 0.6
 
 supportedProtocolHi :: Double
 supportedProtocolHi = 0.7
@@ -327,6 +325,21 @@ data TestOutcome
 extractOrigin :: SomeException -> Text
 extractOrigin = T.pack . show
 
+-- | Send mark_complete, swallowing StopTest errors.
+markComplete :: Channel -> Text -> Term -> IO ()
+markComplete ch status origin = do
+  let msg = TMap
+        [ (TString "command", TString "mark_complete")
+        , (TString "status", TString status)
+        , (TString "origin", origin)
+        ]
+  result <- try (sendRequestAndWait ch msg) :: IO (Either RequestError Term)
+  case result of
+    Left (RequestError _ errType _)
+      | errType == "StopTest" -> pure ()
+    Left e -> throwIO e
+    Right _ -> pure ()
+
 -- | Runs a single test case. Creates a 'TestCase', runs the user function,
 -- catches exceptions, and sends mark_complete with the appropriate status
 -- (VALID, INVALID, or INTERESTING). Handles StopTest on mark_complete.
@@ -348,24 +361,9 @@ runTestCase _client ch testFn isFinal = do
     ]
   case outcome of
     DataWasExhausted -> pure ()
-    _ -> do
-      let (status, origin) = case outcome of
-            Valid -> ("VALID" :: Text, TNull)
-            Invalid -> ("INVALID", TNull)
-            Interesting originText _ -> ("INTERESTING", TString originText)
-            DataWasExhausted -> error "unreachable"
-      let markMsg = TMap
-            [ (TString "command", TString "mark_complete")
-            , (TString "status", TString status)
-            , (TString "origin", origin)
-            ]
-      -- Send mark_complete, swallowing StopTest errors
-      markResult <- try (sendRequestAndWait ch markMsg) :: IO (Either RequestError Term)
-      case markResult of
-        Left (RequestError _ errType _)
-          | errType == "StopTest" -> pure ()
-        Left e -> throwIO e
-        Right _ -> pure ()
+    Valid -> markComplete ch "VALID" TNull
+    Invalid -> markComplete ch "INVALID" TNull
+    Interesting originText _ -> markComplete ch "INTERESTING" (TString originText)
   closeChannel ch
   -- On final run, re-raise the interesting exception
   case outcome of
@@ -441,7 +439,7 @@ runTest client stgs testFn = do
             sendResponseValue testChannel msgId (TBool True)
             pure (extractMap (lookupCBOR "results" pairs))
           other -> do
-            let errPayload = BSL.toStrict $ serialise $ TMap
+            let errPayload = encodeTerm $ TMap
                   [ (TString "error", TString ("Unrecognised event " <> other))
                   , (TString "type", TString "InvalidMessage")
                   ]
@@ -509,21 +507,6 @@ replayInteresting remaining receiveAndRun acc = do
 -- ---------------------------------------------------------------------------
 -- CBOR helpers (local to this module)
 -- ---------------------------------------------------------------------------
-
--- | Extract a map from a CBOR term.
-extractMap :: Term -> [(Term, Term)]
-extractMap (TMap pairs) = pairs
-extractMap other = error $ "Expected CBOR map, got: " ++ show other
-
--- | Extract an integer from a CBOR term.
-extractInt :: Term -> Int
-extractInt (TInt n) = n
-extractInt other = error $ "Expected CBOR int, got: " ++ show other
-
--- | Extract a text string from a CBOR term.
-extractText :: Term -> Text
-extractText (TString s) = s
-extractText other = error $ "Expected CBOR text, got: " ++ show other
 
 -- | Look up a key in a CBOR map (list of pairs), using a 'Text' key.
 lookupCBOR :: Text -> [(Term, Term)] -> Term

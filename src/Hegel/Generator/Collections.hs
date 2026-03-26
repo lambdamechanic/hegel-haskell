@@ -12,7 +12,7 @@ module Hegel.Generator.Collections
   ) where
 
 import Codec.CBOR.Term (Term (..))
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, fromMaybe)
 
 import Hegel.Generator (Generator (..), asBasic)
 
@@ -32,7 +32,7 @@ import Hegel.Generator (Generator (..), asBasic)
 --    collection protocol to generate elements one at a time.
 lists :: Generator a -> Maybe Int -> Maybe Int -> Generator [a]
 lists elements minSize maxSize =
-  let ms = maybe 0 id minSize
+  let ms = fromMaybe 0 minSize
   in
   (if ms < 0
      then error $ "lists: min_size=" ++ show ms ++ " must be non-negative"
@@ -75,7 +75,7 @@ lists elements minSize maxSize =
 -- \"min_size\": N, \"max_size\"?: N}@
 hashmaps :: Generator k -> Generator v -> Maybe Int -> Maybe Int -> Generator [(k, v)]
 hashmaps keys values minSize maxSize =
-  let ms = maybe 0 id minSize in
+  let ms = fromMaybe 0 minSize in
   (if ms < 0
      then error $ "hashmaps: min_size=" ++ show ms ++ " must be non-negative"
      else ())

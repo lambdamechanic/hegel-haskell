@@ -61,7 +61,7 @@ module Hegel.Connection
 
 import Codec.CBOR.Term (Term (..))
 import Control.Concurrent.Async (Async, async, cancel)
-import Control.Concurrent.MVar (MVar, newMVar, putMVar, takeMVar)
+import Control.Concurrent.MVar (MVar, newMVar, withMVar)
 import Control.Concurrent.STM
   ( STM
   , TQueue
@@ -78,7 +78,7 @@ import Control.Concurrent.STM
   , writeTVar
   , modifyTVar'
   )
-import Control.Exception (Exception, SomeException, catch, throwIO, try)
+import Control.Exception (Exception, SomeException, catch, throwIO)
 import Data.Bits (shiftL, (.|.))
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as BS8
@@ -223,7 +223,7 @@ createConnection readH writeH debug = do
 
   let tempConn = mkConn dummyAsync
 
-  let controlChannel = Channel
+  let ctrl = Channel
         { chanId = 0
         , chanConn = tempConn
         , chanInbox = controlInbox
@@ -233,7 +233,7 @@ createConnection readH writeH debug = do
         , chanClosed = controlClosed
         }
 
-  atomically $ writeTVar channels (Map.singleton 0 controlChannel)
+  atomically $ writeTVar channels (Map.singleton 0 ctrl)
 
   -- Spawn background reader thread
   reader <- async (readerLoop tempConn)
@@ -245,8 +245,8 @@ createConnection readH writeH debug = do
 
   -- Update the control channel to reference the real connection
   -- (shares the same TVars, so this is just for the Async handle)
-  let controlChannel' = controlChannel { chanConn = conn }
-  atomically $ writeTVar channels (Map.singleton 0 controlChannel')
+  let ctrl' = ctrl { chanConn = conn }
+  atomically $ writeTVar channels (Map.singleton 0 ctrl')
 
   return conn
 
@@ -410,13 +410,9 @@ closeChannel ch = do
 
 -- | Send a packet on the connection, thread-safe via the writer lock.
 sendPacket :: Connection -> Packet -> IO ()
-sendPacket conn pkt = do
-  takeMVar (connWriterLock conn)
-  result <- try (writePacket (connWriteHandle conn) pkt)
-  putMVar (connWriterLock conn) ()
-  case result of
-    Left (e :: SomeException) -> throwIO e
-    Right () -> return ()
+sendPacket conn pkt =
+  withMVar (connWriterLock conn) $ \() ->
+    writePacket (connWriteHandle conn) pkt
 
 -- | Send raw bytes as a request on a channel. Returns the message ID for
 -- matching the response.

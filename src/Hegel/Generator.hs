@@ -64,7 +64,7 @@ module Hegel.Generator
   ) where
 
 import Codec.CBOR.Term (Term (..))
-import Control.Exception (SomeException, catch, throwIO, try)
+import Control.Exception (SomeException, catch, throwIO)
 import Data.IORef
 
 import Hegel.Client

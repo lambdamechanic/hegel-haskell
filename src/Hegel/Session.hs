@@ -25,7 +25,7 @@ import Control.Concurrent.MVar
 import Control.Exception (evaluate, try, SomeException)
 import Control.Monad (unless)
 import Data.IORef
-import System.Directory (findExecutable, createDirectoryIfMissing, doesFileExist)
+import System.Directory (createDirectoryIfMissing, doesFileExist)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.IO
@@ -171,18 +171,16 @@ ensureHegelInstalled = do
 -- | Locates the hegel binary. Checks, in order:
 --
 -- 1. @HEGEL_SERVER_COMMAND@ environment variable
--- 2. @hegel@ on @PATH@
--- 3. Auto-install via uv to @.hegel\/venv\/@
+-- 2. Auto-install via uv to @.hegel\/venv\/@ (version-locked)
+--
+-- The auto-installed version is preferred over any @hegel@ on @PATH@
+-- because the system binary may be an incompatible version.
 findHegel :: IO FilePath
 findHegel = do
   envCmd <- lookupEnv hegelServerCommandEnv
   case envCmd of
     Just path | not (null path) -> pure path
-    _ -> do
-      onPath <- findExecutable "hegel"
-      case onPath of
-        Just path -> pure path
-        Nothing   -> ensureHegelInstalled
+    _ -> ensureHegelInstalled
 
 
 -- ---------------------------------------------------------------------------

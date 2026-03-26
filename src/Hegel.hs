@@ -86,7 +86,6 @@ import Hegel.Client
     DataExhausted (..),
     Database (..),
     HealthCheck (..),
-    HegelClient,
     HegelTestFailure (..),
     Settings (..),
     TestCase,
@@ -129,7 +128,3 @@ import Hegel.Generator.Primitives
     urls,
   )
 import Hegel.Session (runHegelTest, runHegelTest_)
-
--- Needed to suppress unused import warning for HegelClient
-_suppressUnused :: HegelClient -> ()
-_suppressUnused _ = ()
