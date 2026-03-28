@@ -4,7 +4,7 @@
 module Main (main) where
 
 import qualified Data.Aeson as Aeson
-import Data.Aeson (Value (..))
+import Data.Aeson (Value (Number))
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import qualified Data.Map.Strict as Map

@@ -2,7 +2,7 @@
 
 module Hegel.ProtocolSpec (spec) where
 
-import Codec.CBOR.Term (Term (..))
+import Codec.CBOR.Term (Term (TBool, TString))
 import qualified Data.ByteString as BS
 import Data.Bits (shiftL, shiftR, (.|.))
 import Data.Word (Word32)

@@ -82,14 +82,22 @@ module Hegel
 where
 
 import Hegel.Client
-  ( AssumeRejected (..),
-    DataExhausted (..),
-    Database (..),
-    HealthCheck (..),
-    HegelTestFailure (..),
-    Settings (..),
+  ( AssumeRejected (AssumeRejected),
+    DataExhausted (DataExhausted),
+    Database (DatabasePath, Disabled, Unset),
+    HealthCheck (FilterTooMuch, LargeInitialTestCase, TestCasesTooLarge, TooSlow),
+    HegelTestFailure (HegelTestFailure),
+    Settings
+      ( Settings,
+        settingsDatabase,
+        settingsDerandomize,
+        settingsSeed,
+        settingsSuppressHealthCheck,
+        settingsTestCases,
+        settingsVerbosity
+      ),
     TestCase,
-    Verbosity (..),
+    Verbosity (Debug, Normal, Quiet, Verbose),
     assume,
     defaultSettings,
     note,
@@ -109,7 +117,15 @@ import Hegel.Generator.Combinators
     tuples4,
   )
 import Hegel.Generator.Primitives
-  ( FloatOpts (..),
+  ( FloatOpts
+      ( FloatOpts,
+        floatAllowInfinity,
+        floatAllowNan,
+        floatExcludeMax,
+        floatExcludeMin,
+        floatMaxValue,
+        floatMinValue
+      ),
     binary,
     booleans,
     dates,

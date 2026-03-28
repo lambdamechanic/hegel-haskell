@@ -11,10 +11,10 @@ module Hegel.Generator.Collections
   , hashmaps
   ) where
 
-import Codec.CBOR.Term (Term (..))
+import Codec.CBOR.Term (Term (TInt, TList, TMap, TString))
 import Data.Maybe (catMaybes, fromMaybe)
 
-import Hegel.Generator (Generator (..), asBasic)
+import Hegel.Generator (Generator (Basic, CompositeList), asBasic)
 
 -- ----------------------------------------------------------------------------
 -- Lists

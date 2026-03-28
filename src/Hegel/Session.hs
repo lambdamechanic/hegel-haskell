@@ -24,21 +24,22 @@ import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar
 import Control.Exception (evaluate, try, SomeException)
 import Control.Monad (unless)
+import Data.Foldable (for_)
 import Data.IORef
 import System.Directory (createDirectoryIfMissing, doesFileExist)
 import System.Environment (lookupEnv)
-import System.Exit (ExitCode (..))
+import System.Exit (ExitCode (ExitFailure, ExitSuccess))
 import System.IO
   ( hSetBinaryMode
   , hClose
-  , IOMode (..)
+  , IOMode (AppendMode)
   , openFile
   )
 import System.IO.Unsafe (unsafePerformIO)
 import System.Process
-  ( CreateProcess (..)
-  , StdStream (..)
+  ( CreateProcess (std_in, std_out, std_err)
   , ProcessHandle
+  , StdStream (CreatePipe, UseHandle)
   , proc
   , createProcess
   , waitForProcess
@@ -229,9 +230,7 @@ hasWorkingClient session =
 cleanup :: HegelSession -> IO HegelSession
 cleanup session = do
   -- Close connection
-  case sessionConnection session of
-    Just conn -> closeConnection conn
-    Nothing   -> pure ()
+  for_ (sessionConnection session) closeConnection
   -- Terminate process
   case sessionProcess session of
     Just ph -> do

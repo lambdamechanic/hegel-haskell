@@ -30,12 +30,25 @@ module Hegel.Generator.Primitives
   , fromRegex
   ) where
 
-import Codec.CBOR.Term (Term (..))
+import Codec.CBOR.Term
+  ( Term
+      ( TBool
+      , TBytes
+      , TDouble
+      , TFloat
+      , THalf
+      , TInt
+      , TInteger
+      , TMap
+      , TNull
+      , TString
+      )
+  )
 import Data.ByteString (ByteString)
 import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text (Text)
 
-import Hegel.Generator (Generator (..))
+import Hegel.Generator (Generator (Basic))
 
 -- ----------------------------------------------------------------------------
 -- CBOR extraction helpers
@@ -299,10 +312,10 @@ ipv6Addresses = Basic
 -- When @fullmatch@ is 'True', the entire string must match the pattern.
 -- When 'False', a substring match suffices.
 fromRegex :: Text -> Bool -> Generator Text
-fromRegex pattern fullmatch = Basic
+fromRegex regexPattern fullmatch = Basic
   (TMap
     [ (TString "type",      TString "regex")
-    , (TString "pattern",   TString pattern)
+    , (TString "pattern",   TString regexPattern)
     , (TString "fullmatch", TBool fullmatch)
     ])
   extractText

@@ -18,14 +18,14 @@ module Hegel.Generator.Combinators
   , tuples4
   ) where
 
-import Codec.CBOR.Term (Term (..))
+import Codec.CBOR.Term (Term (TInt, TInteger, TList, TMap, TString))
 import Data.Array (listArray, (!))
 import Data.Maybe (catMaybes, isJust)
 import Data.Text (Text)
 
 import Hegel.Client (TestCase, generateFromSchema)
 import Hegel.Generator
-  ( Generator (..)
+  ( Generator (Basic, Composite)
   , asBasic
   , draw
   , labelOneOf
@@ -56,7 +56,7 @@ sampledFrom [] = error "sampledFrom: requires at least one element"
 sampledFrom options =
   let n   = length options
       arr = listArray (0, n - 1) options
-  in fmap (\i -> arr ! i) (integers (Just 0) (Just (n - 1)))
+  in fmap (arr !) (integers (Just 0) (Just (n - 1)))
 
 -- ----------------------------------------------------------------------------
 -- oneOf

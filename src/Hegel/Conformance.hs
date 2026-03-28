@@ -10,7 +10,7 @@ module Hegel.Conformance
 where
 
 import System.Environment (lookupEnv)
-import System.IO (IOMode (..), hFlush, hPutStr, withFile)
+import System.IO (IOMode (AppendMode), hFlush, hPutStr, withFile)
 
 -- | Read the number of test cases from the @CONFORMANCE_TEST_CASES@
 -- environment variable. Defaults to 50.

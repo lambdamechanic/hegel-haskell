@@ -43,7 +43,17 @@ module Hegel.Client
   , runTest
   ) where
 
-import Codec.CBOR.Term (Term (..))
+import Codec.CBOR.Term
+  ( Term
+      ( TBool
+      , TDouble
+      , TInt
+      , TList
+      , TMap
+      , TNull
+      , TString
+      )
+  )
 import Control.Concurrent.MVar
 import Control.Exception
 import Control.Monad (when, unless, void)
@@ -75,7 +85,7 @@ data DataExhausted = DataExhausted
 instance Exception DataExhausted
 
 -- | Raised when a property test fails.
-data HegelTestFailure = HegelTestFailure String
+newtype HegelTestFailure = HegelTestFailure String
   deriving (Show, Typeable)
 
 instance Exception HegelTestFailure
@@ -386,9 +396,7 @@ runTest client stgs testFn = do
 
   -- Send run_test command under the client lock
   withMVar (clientLock client) $ \_ -> do
-    let seedValue = case settingsSeed stgs of
-          Just s  -> TInt s
-          Nothing -> TNull
+    let seedValue = maybe TNull TInt (settingsSeed stgs)
     let databaseKeyValue = TNull
     let baseFields =
           [ (TString "command", TString "run_test")
@@ -517,4 +525,4 @@ lookupCBOR key pairs =
 
 -- | Look up a key in a CBOR map, returning 'Nothing' if absent.
 lookupCBORMaybe :: Text -> [(Term, Term)] -> Maybe Term
-lookupCBORMaybe key pairs = lookup (TString key) pairs
+lookupCBORMaybe key = lookup (TString key)
