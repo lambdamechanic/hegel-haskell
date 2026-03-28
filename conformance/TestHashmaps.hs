@@ -6,36 +6,43 @@ module Main (main) where
 import qualified Data.Aeson as Aeson
 import Data.Aeson (Value (..))
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Map.Strict as Map
+import Data.Text (Text)
 import Hegel
 import System.Environment (getArgs)
 
 parseParams :: IO (Map.Map String Value)
 parseParams = do
   args <- getArgs
-  case args of
-    (s : _) -> case Aeson.decode (LBS.pack s) of
-      Just m -> pure m
-      Nothing -> pure Map.empty
-    _ -> pure Map.empty
+  pure $
+    fromMaybe Map.empty $
+      Aeson.decode . LBS.pack =<< listToMaybe args
+
+getIntParam :: Map.Map String Value -> String -> Maybe Int
+getIntParam m k = round <$> (getNumber =<< Map.lookup k m)
+  where
+    getNumber (Number n) = Just n
+    getNumber _ = Nothing
 
 getIntParamDefault :: Map.Map String Value -> String -> Int -> Int
-getIntParamDefault m k def = case Map.lookup k m of
-  Just (Number n) -> round n
-  _ -> def
+getIntParamDefault m k def = fromMaybe def (getIntParam m k)
+
+getTextParam :: Map.Map String Value -> String -> Maybe Text
+getTextParam m k = getText =<< Map.lookup k m
+  where
+    getText (Aeson.String t) = Just t
+    getText _ = Nothing
 
 intOrNull :: Maybe Int -> String
-intOrNull Nothing = "null"
-intOrNull (Just n) = show n
+intOrNull = maybe "null" show
 
 main :: IO ()
 main = do
   params <- parseParams
   let minSize = getIntParamDefault params "min_size" 0
   let maxSize = getIntParamDefault params "max_size" 10
-  let keyType = case Map.lookup "key_type" params of
-        Just (Aeson.String t) -> t
-        _ -> "integer"
+  let keyType = fromMaybe "integer" (getTextParam params "key_type")
   let minKey = getIntParamDefault params "min_key" (-1000)
   let maxKey = getIntParamDefault params "max_key" 1000
   let minValue = getIntParamDefault params "min_value" (-1000)
