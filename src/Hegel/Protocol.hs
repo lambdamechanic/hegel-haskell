@@ -55,10 +55,13 @@ import Control.Monad (when)
 import Data.Bits ((.&.), (.|.), shiftL, shiftR, testBit, xor)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Internal as BSInternal
 import qualified Data.ByteString.Lazy as LBS
-import Data.Digest.CRC32 (crc32)
+import Data.Digest.CRC32 (crc32, crc32Update)
 import Data.Text (Text)
 import Data.Word (Word32, Word8)
+import Foreign.Ptr (Ptr)
+import Foreign.Storable (pokeByteOff)
 import System.IO (Handle, hFlush)
 
 -- ---------------------------------------------------------------------------
@@ -112,14 +115,13 @@ data Packet = Packet
 -- Byte packing helpers
 -- ---------------------------------------------------------------------------
 
--- | Pack a 'Word32' as 4 big-endian bytes.
-packWord32BE :: Word32 -> ByteString
-packWord32BE w = BS.pack
-  [ fromIntegral (w `shiftR` 24)
-  , fromIntegral (w `shiftR` 16)
-  , fromIntegral (w `shiftR` 8)
-  , fromIntegral w
-  ]
+-- | Write a 'Word32' in big-endian order at the given byte offset.
+pokeWord32BE :: Ptr Word8 -> Int -> Word32 -> IO ()
+pokeWord32BE ptr off w = do
+  pokeByteOff ptr off (fromIntegral (w `shiftR` 24) :: Word8)
+  pokeByteOff ptr (off + 1) (fromIntegral (w `shiftR` 16) :: Word8)
+  pokeByteOff ptr (off + 2) (fromIntegral (w `shiftR` 8) :: Word8)
+  pokeByteOff ptr (off + 3) (fromIntegral w :: Word8)
 
 -- | Unpack a 'Word32' from 4 big-endian bytes starting at offset.
 unpackWord32BE :: ByteString -> Int -> Word32
@@ -129,6 +131,16 @@ unpackWord32BE bs off =
       b2 = fromIntegral (BS.index bs (off + 2)) :: Word32
       b3 = fromIntegral (BS.index bs (off + 3)) :: Word32
   in (b0 `shiftL` 24) .|. (b1 `shiftL` 16) .|. (b2 `shiftL` 8) .|. b3
+
+-- | Build a packet header from its wire-format fields.
+buildHeader :: Word32 -> Word32 -> Word32 -> Word32 -> ByteString
+buildHeader checksum channelId messageId payloadLen =
+  BSInternal.unsafeCreate headerSize $ \ptr -> do
+    pokeWord32BE ptr 0 magic
+    pokeWord32BE ptr 4 checksum
+    pokeWord32BE ptr 8 channelId
+    pokeWord32BE ptr 12 messageId
+    pokeWord32BE ptr 16 payloadLen
 
 -- ---------------------------------------------------------------------------
 -- CRC32
@@ -140,7 +152,7 @@ computeCRC32 = crc32
 
 -- | Compute the CRC32 checksum over the concatenation of two byte strings.
 computeCRC32Parts :: ByteString -> ByteString -> Word32
-computeCRC32Parts a b = crc32 (BS.append a b)
+computeCRC32Parts a = crc32Update (crc32 a)
 
 -- ---------------------------------------------------------------------------
 -- Handle-based exact read
@@ -197,13 +209,7 @@ readPacket h = do
         ++ ", got 0x" ++ showHex8 termByte
 
   -- Verify checksum: CRC32 over header with checksum field zeroed + payload
-  let headerForCheck = BS.concat
-        [ packWord32BE magic
-        , packWord32BE 0  -- zeroed checksum
-        , packWord32BE channelId
-        , packWord32BE rawMessageId
-        , packWord32BE payloadLen
-        ]
+  let headerForCheck = buildHeader 0 channelId rawMessageId payloadLen
       computedCRC = computeCRC32Parts headerForCheck payloadBuf
 
   when (computedCRC /= checksum) $
@@ -228,27 +234,14 @@ writePacket h pkt = do
       payloadLen = fromIntegral (BS.length (packetPayload pkt)) :: Word32
 
   -- Build header with zeroed checksum for CRC computation
-  let headerForCRC = BS.concat
-        [ packWord32BE magic
-        , packWord32BE 0
-        , packWord32BE (packetChannelId pkt)
-        , packWord32BE wireMessageId
-        , packWord32BE payloadLen
-        ]
+  let headerForCRC = buildHeader 0 (packetChannelId pkt) wireMessageId payloadLen
       checksum = computeCRC32Parts headerForCRC (packetPayload pkt)
 
   -- Build final header with real checksum
-  let headerFinal = BS.concat
-        [ packWord32BE magic
-        , packWord32BE checksum
-        , packWord32BE (packetChannelId pkt)
-        , packWord32BE wireMessageId
-        , packWord32BE payloadLen
-        ]
-
-  -- Assemble into a single buffer: header + payload + terminator
-  let buf = BS.concat [headerFinal, packetPayload pkt, BS.singleton terminator]
-  BS.hPut h buf
+  let headerFinal = buildHeader checksum (packetChannelId pkt) wireMessageId payloadLen
+  BS.hPut h headerFinal
+  BS.hPut h (packetPayload pkt)
+  BS.hPut h (BS.singleton terminator)
   hFlush h
 
 -- ---------------------------------------------------------------------------
@@ -332,7 +325,7 @@ extractMap other = error $ "Expected CBOR map, got " ++ termTypeName other
 
 -- | Encode a CBOR 'Term' to a strict 'ByteString'.
 encodeTerm :: Term -> ByteString
-encodeTerm t = LBS.toStrict (CBORWrite.toLazyByteString (CBOR.encodeTerm t))
+encodeTerm = CBORWrite.toStrictByteString . CBOR.encodeTerm
 
 -- | Decode a strict 'ByteString' to a CBOR 'Term'.
 --
