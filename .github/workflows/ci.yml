@@ -24,16 +24,7 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          sudo apt-get install -y \
-            curl \
-            gcc \
-            g++ \
-            make \
-            libgmp-dev \
-            libncurses-dev \
-            realpath \
-            xz-utils \
-            zlib1g-dev
+          sudo apt-get install -y libgmp-dev zlib1g-dev
 
       - name: Set up Haskell
         uses: haskell-actions/setup@v2.10.3
