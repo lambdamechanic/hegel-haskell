@@ -17,6 +17,9 @@ concurrency:
 jobs:
   ci:
     runs-on: self-hosted
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
 
     steps:
       - name: Check out repository
