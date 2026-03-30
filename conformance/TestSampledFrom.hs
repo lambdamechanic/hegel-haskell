@@ -22,9 +22,7 @@ parseParams = do
     _ -> pure Map.empty
 
 getIntArray :: Map.Map String Value -> String -> [Int]
-getIntArray m k = case Map.lookup k m of
-  Just v -> fromMaybe [] (Aeson.parseMaybe Aeson.parseJSON v)
-  Nothing -> []
+getIntArray m k = fromMaybe [] $ Map.lookup k m >>= Aeson.parseMaybe Aeson.parseJSON
 
 main :: IO ()
 main = do
