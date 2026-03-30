@@ -24,6 +24,7 @@ import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar
 import Control.Exception (evaluate, try, SomeException)
 import Control.Monad (unless)
+import Data.Foldable (for_)
 import Data.IORef
 import System.Directory (createDirectoryIfMissing, doesFileExist)
 import System.Environment (lookupEnv)
@@ -229,9 +230,7 @@ hasWorkingClient session =
 cleanup :: HegelSession -> IO HegelSession
 cleanup session = do
   -- Close connection
-  case sessionConnection session of
-    Just conn -> closeConnection conn
-    Nothing   -> pure ()
+  for_ (sessionConnection session) closeConnection
   -- Terminate process
   case sessionProcess session of
     Just ph -> do

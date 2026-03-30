@@ -2,6 +2,7 @@
 
 module Hegel.IntegrationSpec (spec) where
 
+import Control.Monad (when)
 import Test.Hspec
 
 import Hegel
@@ -12,9 +13,8 @@ spec = do
     it "integers are self-equal" $ do
       runHegelTest (settings 10) $ \tc -> do
         n <- draw tc (integers Nothing Nothing)
-        if n /= n
-          then error "integer not equal to itself"
-          else pure ()
+        when (n /= n) $
+          error "integer not equal to itself"
 
   describe "E2E: simple failing test" $ do
     it "catches HegelTestFailure" $ do
@@ -28,9 +28,8 @@ spec = do
       runHegelTest (settings 10) $ \tc -> do
         n <- draw tc (integers Nothing Nothing)
         assume tc True
-        if n /= n
-          then error "unreachable"
-          else pure ()
+        when (n /= n) $
+          error "unreachable"
 
     it "assume False rejects the test case" $ do
       -- All test cases are rejected, but the test should still complete

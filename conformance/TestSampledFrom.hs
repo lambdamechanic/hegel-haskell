@@ -8,6 +8,7 @@ import Data.Aeson (Value (..))
 import qualified Data.Aeson.Types as Aeson
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe)
 import Hegel
 import System.Environment (getArgs)
 
@@ -22,9 +23,7 @@ parseParams = do
 
 getIntArray :: Map.Map String Value -> String -> [Int]
 getIntArray m k = case Map.lookup k m of
-  Just v -> case Aeson.parseMaybe Aeson.parseJSON v of
-    Just xs -> xs
-    Nothing -> []
+  Just v -> fromMaybe [] (Aeson.parseMaybe Aeson.parseJSON v)
   Nothing -> []
 
 main :: IO ()

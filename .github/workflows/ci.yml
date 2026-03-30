@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Haskell
+        uses: haskell-actions/setup@v2.10.3
+        with:
+          ghc-version: "9.12.2"
+          cabal-version: "latest"
+
+      - name: Update Cabal package index
+        run: cabal update
+
+      - name: Build
+        run: cabal build all
+
+      - name: Test
+        run: cabal test all --test-show-details=direct
+
+      - name: Install hlint
+        run: cabal install hlint --install-method=copy --overwrite-policy=always
+
+      - name: Run hlint
+        run: ~/.cabal/bin/hlint .
+
+      - name: Check warnings are errors
+        run: |
+          cabal clean
+          cabal build all --ghc-options=-Werror

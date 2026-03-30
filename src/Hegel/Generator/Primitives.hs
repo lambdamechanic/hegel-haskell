@@ -299,10 +299,10 @@ ipv6Addresses = Basic
 -- When @fullmatch@ is 'True', the entire string must match the pattern.
 -- When 'False', a substring match suffices.
 fromRegex :: Text -> Bool -> Generator Text
-fromRegex pattern fullmatch = Basic
+fromRegex regexPattern fullmatch = Basic
   (TMap
     [ (TString "type",      TString "regex")
-    , (TString "pattern",   TString pattern)
+    , (TString "pattern",   TString regexPattern)
     , (TString "fullmatch", TBool fullmatch)
     ])
   extractText

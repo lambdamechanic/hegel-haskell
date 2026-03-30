@@ -65,6 +65,7 @@ module Hegel.Generator
 
 import Codec.CBOR.Term (Term (..))
 import Control.Exception (SomeException, catch, throwIO)
+import Control.Monad (unless)
 import Data.IORef
 
 import Hegel.Client
@@ -251,9 +252,7 @@ getServerName coll tc = do
   case mName of
     Just name -> return name
     Nothing -> do
-      let maxSizeVal = case collMaxSize coll of
-            Just ms -> TInt ms
-            Nothing -> TNull
+      let maxSizeVal = maybe TNull TInt (collMaxSize coll)
       let cmd = TMap
             [ (TString "command",  TString "new_collection")
             , (TString "min_size", TInt (collMinSize coll))
@@ -280,9 +279,7 @@ collectionMore coll tc = do
       let more = case result of
             TBool b -> b
             _       -> error "collectionMore: expected boolean from server"
-      if not more
-        then writeIORef (collFinished coll) True
-        else return ()
+      unless more $ writeIORef (collFinished coll) True
       return more
 
 -- | Reject the last element of the collection. No-op if already finished.
