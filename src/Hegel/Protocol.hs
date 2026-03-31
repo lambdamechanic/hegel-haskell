@@ -51,6 +51,7 @@ import Codec.CBOR.Read (deserialiseFromBytes)
 import Codec.CBOR.Term (Term (..))
 import qualified Codec.CBOR.Term as CBOR
 import qualified Codec.CBOR.Write as CBORWrite
+import Control.Monad (when)
 import Data.Bits ((.&.), (.|.), shiftL, shiftR, testBit, xor)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
@@ -181,21 +182,19 @@ readPacket h = do
       isReply = testBit rawMessageId 31
       messageId = if isReply then rawMessageId `xor` replyBit else rawMessageId
 
-  if pktMagic /= magic
-    then ioError $ userError $
+  when (pktMagic /= magic) $
+    ioError $ userError $
       "Invalid magic number: expected 0x" ++ showHex32 magic
         ++ ", got 0x" ++ showHex32 pktMagic
-    else return ()
 
   payloadBuf <- hGetExact h (fromIntegral payloadLen)
   termBuf <- hGetExact h 1
   let termByte = BS.index termBuf 0
 
-  if termByte /= terminator
-    then ioError $ userError $
+  when (termByte /= terminator) $
+    ioError $ userError $
       "Invalid terminator: expected 0x" ++ showHex8 terminator
         ++ ", got 0x" ++ showHex8 termByte
-    else return ()
 
   -- Verify checksum: CRC32 over header with checksum field zeroed + payload
   let headerForCheck = BS.concat
@@ -207,11 +206,10 @@ readPacket h = do
         ]
       computedCRC = computeCRC32Parts headerForCheck payloadBuf
 
-  if computedCRC /= checksum
-    then ioError $ userError $
+  when (computedCRC /= checksum) $
+    ioError $ userError $
       "Checksum mismatch: expected 0x" ++ showHex32 checksum
         ++ ", got 0x" ++ showHex32 computedCRC
-    else return ()
 
   return Packet
     { packetChannelId = channelId

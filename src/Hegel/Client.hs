@@ -50,7 +50,6 @@ import Control.Monad (when, unless, void)
 import Data.IORef
 import Data.Text (Text)
 import qualified Data.Text as T
-import Data.Typeable (Typeable)
 import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
 
@@ -64,19 +63,19 @@ import Hegel.Protocol (encodeTerm, extractInt, extractMap, extractText)
 
 -- | Raised when 'assume' is called with a 'False' condition.
 data AssumeRejected = AssumeRejected
-  deriving (Show, Typeable)
+  deriving (Show)
 
 instance Exception AssumeRejected
 
 -- | Raised when the server runs out of test data (StopTest).
 data DataExhausted = DataExhausted
-  deriving (Show, Typeable)
+  deriving (Show)
 
 instance Exception DataExhausted
 
 -- | Raised when a property test fails.
-data HegelTestFailure = HegelTestFailure String
-  deriving (Show, Typeable)
+newtype HegelTestFailure = HegelTestFailure String
+  deriving (Show)
 
 instance Exception HegelTestFailure
 
@@ -386,9 +385,7 @@ runTest client stgs testFn = do
 
   -- Send run_test command under the client lock
   withMVar (clientLock client) $ \_ -> do
-    let seedValue = case settingsSeed stgs of
-          Just s  -> TInt s
-          Nothing -> TNull
+    let seedValue = maybe TNull TInt (settingsSeed stgs)
     let databaseKeyValue = TNull
     let baseFields =
           [ (TString "command", TString "run_test")
@@ -517,4 +514,4 @@ lookupCBOR key pairs =
 
 -- | Look up a key in a CBOR map, returning 'Nothing' if absent.
 lookupCBORMaybe :: Text -> [(Term, Term)] -> Maybe Term
-lookupCBORMaybe key pairs = lookup (TString key) pairs
+lookupCBORMaybe key = lookup (TString key)

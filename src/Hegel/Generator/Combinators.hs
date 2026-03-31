@@ -56,7 +56,7 @@ sampledFrom [] = error "sampledFrom: requires at least one element"
 sampledFrom options =
   let n   = length options
       arr = listArray (0, n - 1) options
-  in fmap (\i -> arr ! i) (integers (Just 0) (Just (n - 1)))
+  in fmap (arr !) (integers (Just 0) (Just (n - 1)))
 
 -- ----------------------------------------------------------------------------
 -- oneOf

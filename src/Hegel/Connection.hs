@@ -73,12 +73,14 @@ import Control.Concurrent.STM
   , orElse
   , readTQueue
   , readTVar
+  , readTVarIO
   , registerDelay
   , writeTQueue
   , writeTVar
   , modifyTVar'
   )
 import Control.Exception (Exception, SomeException, catch, throwIO)
+import Control.Monad (unless, when)
 import Data.Bits (shiftL, (.|.))
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as BS8
@@ -253,7 +255,7 @@ createConnection readH writeH debug = do
 -- | Close the connection and signal all live channels.
 closeConnection :: Connection -> IO ()
 closeConnection conn = do
-  isRunning <- atomically $ readTVar (connRunning conn)
+  isRunning <- readTVarIO (connRunning conn)
   if not isRunning
     then return ()
     else do
@@ -275,13 +277,11 @@ closeConnection conn = do
 readerLoop :: Connection -> IO ()
 readerLoop conn = do
   let loop = do
-        isRunning <- atomically $ readTVar (connRunning conn)
-        if not isRunning
-          then return ()
-          else do
-            pkt <- readPacket (connReadHandle conn)
-            dispatchPacket conn pkt
-            loop
+        isRunning <- readTVarIO (connRunning conn)
+        when isRunning $ do
+          pkt <- readPacket (connReadHandle conn)
+          dispatchPacket conn pkt
+          loop
 
   catch loop (\(_ :: SomeException) -> do
     atomically $ writeTVar (connServerExited conn) True)
@@ -293,33 +293,29 @@ dispatchPacket :: Connection -> Packet -> IO ()
 dispatchPacket conn pkt
   | packetPayload pkt == closeChannelPayload = return ()
   | otherwise = do
-      mChan <- atomically $ do
-        chans <- readTVar (connChannels conn)
-        return (Map.lookup (packetChannelId pkt) chans)
+      mChan <- Map.lookup (packetChannelId pkt) <$> readTVarIO (connChannels conn)
       case mChan of
         Just ch -> atomically $ writeTQueue (chanInbox ch) (Pkt pkt)
         Nothing ->
           -- For non-reply messages to non-existent channels, send error back
-          if not (packetIsReply pkt)
-            then do
-              let errorMsg = "Message sent to non-existent channel "
-                    ++ show (packetChannelId pkt)
-                  errorPayload = encodeTerm $
-                    TMap [(TString "error", TString (T.pack errorMsg))]
-              catch
-                (sendPacket conn Packet
-                  { packetChannelId = packetChannelId pkt
-                  , packetMessageId = packetMessageId pkt
-                  , packetIsReply = True
-                  , packetPayload = errorPayload
-                  })
-                (\(_ :: SomeException) -> return ())
-            else return ()
+          unless (packetIsReply pkt) $ do
+            let errorMsg = "Message sent to non-existent channel "
+                  ++ show (packetChannelId pkt)
+                errorPayload = encodeTerm $
+                  TMap [(TString "error", TString (T.pack errorMsg))]
+            catch
+              (sendPacket conn Packet
+                { packetChannelId = packetChannelId pkt
+                , packetMessageId = packetMessageId pkt
+                , packetIsReply = True
+                , packetPayload = errorPayload
+                })
+              (\(_ :: SomeException) -> return ())
 
 -- | Push 'Shutdown' into all live channels' inboxes.
 signalAllChannels :: Connection -> IO ()
 signalAllChannels conn = do
-  chans <- atomically $ readTVar (connChannels conn)
+  chans <- readTVarIO (connChannels conn)
   mapM_ (\ch -> atomically $ writeTQueue (chanInbox ch) Shutdown) (Map.elems chans)
 
 -- ---------------------------------------------------------------------------
@@ -389,20 +385,19 @@ connectChannel conn cid = do
 -- | Close a channel and notify the peer. Idempotent.
 closeChannel :: Channel -> IO ()
 closeChannel ch = do
-  alreadyClosed <- atomically $ readTVar (chanClosed ch)
+  alreadyClosed <- readTVarIO (chanClosed ch)
   if alreadyClosed
     then return ()
     else do
       atomically $ writeTVar (chanClosed ch) True
-      isRunning <- atomically $ readTVar (connRunning (chanConn ch))
-      if isRunning
-        then sendPacket (chanConn ch) Packet
-              { packetPayload = closeChannelPayload
-              , packetMessageId = closeChannelMessageId
-              , packetChannelId = chanId ch
-              , packetIsReply = False
-              }
-        else return ()
+      isRunning <- readTVarIO (connRunning (chanConn ch))
+      when isRunning $
+        sendPacket (chanConn ch) Packet
+          { packetPayload = closeChannelPayload
+          , packetMessageId = closeChannelMessageId
+          , packetChannelId = chanId ch
+          , packetIsReply = False
+          }
 
 -- ---------------------------------------------------------------------------
 -- Sending
@@ -452,11 +447,11 @@ popInboxItem ch timeoutUs = do
   case result of
     Just item -> return item
     Nothing -> do
-      isClosed <- atomically $ readTVar (chanClosed ch)
+      isClosed <- readTVarIO (chanClosed ch)
       if isClosed
         then ioError $ userError $ "Channel " ++ show (chanId ch) ++ " is closed"
         else do
-          exited <- atomically $ readTVar (connServerExited (chanConn ch))
+          exited <- readTVarIO (connServerExited (chanConn ch))
           if exited
             then ioError $ userError serverCrashedMessage
             else ioError $ userError $
@@ -506,9 +501,7 @@ receiveResponse ch msgId = do
 receiveRequest :: Channel -> IO (Word32, Term)
 receiveRequest ch = do
   let waitLoop = do
-        mPkt <- atomically $ do
-          mItem <- tryReadTQueue (chanRequests ch)
-          return mItem
+        mPkt <- atomically $ tryReadTQueue (chanRequests ch)
         case mPkt of
           Just pkt -> return (packetMessageId pkt, decodeTerm (packetPayload pkt))
           Nothing -> do
@@ -628,7 +621,7 @@ channelId = chanId
 
 -- | Check if the server process has exited.
 serverHasExited :: Connection -> IO Bool
-serverHasExited conn = atomically $ readTVar (connServerExited conn)
+serverHasExited conn = readTVarIO (connServerExited conn)
 
 -- | Set the server-exited flag.
 setServerExited :: Connection -> IO ()
@@ -636,7 +629,7 @@ setServerExited conn = atomically $ writeTVar (connServerExited conn) True
 
 -- | Check if the connection is still active.
 isLive :: Connection -> IO Bool
-isLive conn = atomically $ readTVar (connRunning conn)
+isLive conn = readTVarIO (connRunning conn)
 
 -- | Send a CBOR request and wait for the decoded response (convenience).
 sendRequestAndWait :: Channel -> Term -> IO Term
