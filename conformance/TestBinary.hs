@@ -7,6 +7,7 @@ import qualified Data.Aeson as Aeson
 import Data.Aeson (Value (..))
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Map.Strict as Map
 import Hegel
 import System.Environment (getArgs)
@@ -14,16 +15,15 @@ import System.Environment (getArgs)
 parseParams :: IO (Map.Map String Value)
 parseParams = do
   args <- getArgs
-  case args of
-    (s : _) -> case Aeson.decode (LBS.pack s) of
-      Just m -> pure m
-      Nothing -> pure Map.empty
-    _ -> pure Map.empty
+  pure $
+    fromMaybe Map.empty $
+      Aeson.decode . LBS.pack =<< listToMaybe args
 
 getIntParam :: Map.Map String Value -> String -> Maybe Int
-getIntParam m k = case Map.lookup k m of
-  Just (Number n) -> Just (round n)
-  _ -> Nothing
+getIntParam m k = round <$> (getNumber =<< Map.lookup k m)
+  where
+    getNumber (Number n) = Just n
+    getNumber _ = Nothing
 
 main :: IO ()
 main = do

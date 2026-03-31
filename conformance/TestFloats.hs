@@ -6,6 +6,7 @@ module Main (main) where
 import qualified Data.Aeson as Aeson
 import Data.Aeson (Value (..))
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Map.Strict as Map
 import Hegel
 import System.Environment (getArgs)
@@ -13,26 +14,24 @@ import System.Environment (getArgs)
 parseParams :: IO (Map.Map String Value)
 parseParams = do
   args <- getArgs
-  case args of
-    (s : _) -> case Aeson.decode (LBS.pack s) of
-      Just m -> pure m
-      Nothing -> pure Map.empty
-    _ -> pure Map.empty
+  pure $
+    fromMaybe Map.empty $
+      Aeson.decode . LBS.pack =<< listToMaybe args
 
 getDoubleParam :: Map.Map String Value -> String -> Maybe Double
-getDoubleParam m k = case Map.lookup k m of
-  Just (Number n) -> Just (realToFrac n)
-  _ -> Nothing
+getDoubleParam m k = realToFrac <$> (getNumber =<< Map.lookup k m)
+  where
+    getNumber (Number n) = Just n
+    getNumber _ = Nothing
 
 getBoolParam :: Map.Map String Value -> String -> Maybe Bool
-getBoolParam m k = case Map.lookup k m of
-  Just (Bool b) -> Just b
-  _ -> Nothing
+getBoolParam m k = getBool =<< Map.lookup k m
+  where
+    getBool (Bool b) = Just b
+    getBool _ = Nothing
 
 getBoolParamDefault :: Map.Map String Value -> String -> Bool -> Bool
-getBoolParamDefault m k def = case Map.lookup k m of
-  Just (Bool b) -> b
-  _ -> def
+getBoolParamDefault m k def = fromMaybe def (getBoolParam m k)
 
 -- | Format a float for JSON output. NaN becomes "null", +Inf becomes "1e308",
 -- -Inf becomes "-1e308", otherwise show the number.
