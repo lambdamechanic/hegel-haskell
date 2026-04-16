@@ -24,6 +24,42 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check version bump for release
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cabal_file="$(find . -maxdepth 1 -name '*.cabal' | sort | head -n 1)"
+          if [[ -z "$cabal_file" ]]; then
+            echo "No .cabal file found at the repository root." >&2
+            exit 1
+          fi
+
+          current_version="$(awk -F: '/^version:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$cabal_file")"
+          base_version="$(
+            git show "${{ github.event.pull_request.base.sha }}:${cabal_file#./}" \
+              | awk -F: '/^version:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}'
+          )"
+
+          if [[ -z "$current_version" || -z "$base_version" ]]; then
+            echo "Could not determine the package version." >&2
+            exit 1
+          fi
+
+          if [[ "$current_version" == "$base_version" ]]; then
+            echo "::error file=${cabal_file#./}::PRs merged to main must bump the package version. Base version is $base_version."
+            exit 1
+          fi
+
+          highest_version="$(printf '%s\n%s\n' "$base_version" "$current_version" | sort -V | tail -n 1)"
+          if [[ "$highest_version" != "$current_version" ]]; then
+            echo "::error file=${cabal_file#./}::Package version must increase. Base version is $base_version, current version is $current_version."
+            exit 1
+          fi
 
       - name: Set up HLint
         uses: haskell-actions/hlint-setup@v2.4.10

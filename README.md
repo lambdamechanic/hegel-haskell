@@ -92,3 +92,18 @@ just test        # Run unit tests
 just conformance # Run cross-language conformance tests
 just check       # Full CI: test + conformance
 ```
+
+## Releases
+
+After `CI` passes on `main`, GitHub Actions will publish the version from
+`hegel.cabal` to Hackage and upload Haddock documentation.
+
+Before enabling that workflow, add either:
+
+- `HACKAGE_TOKEN`
+- `HACKAGE_USERNAME` and `HACKAGE_PASSWORD`
+
+PRs intended for merge to `main` must bump `version:` in `hegel.cabal`. The
+release workflow skips uploads for versions that are already on Hackage, which
+makes reruns safe and surfaces version collisions as a process issue to fix in
+the next PR.
