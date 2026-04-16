@@ -1,11 +1,21 @@
+{-# LANGUAGE CPP #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 module Hegel.IntegrationSpec (spec) where
 
+import Control.Exception (SomeException, displayException, try)
 import Control.Monad (when)
+import Data.List (isInfixOf)
 import Test.Hspec
 
 import Hegel
+
+captureFailureText :: IO () -> IO String
+captureFailureText action = do
+  result <- try action :: IO (Either SomeException ())
+  case result of
+    Left e -> pure (displayException e)
+    Right () -> expectationFailure "expected property test to fail" >> pure ""
 
 spec :: Spec
 spec = do
@@ -22,6 +32,38 @@ spec = do
             _ <- draw tc (integers def { rangeMin = Just 0, rangeMax = Just 100 })
             error "deliberate failure"
       action `shouldThrow` anyException
+
+    it "reports the source location for Hegel.assert failures" $ do
+      let expectedFile = __FILE__
+      let expectedLine = show ((__LINE__ + 3) :: Int)
+      msg <- captureFailureText $
+        runHegelTest (settings 10) $ \_tc ->
+          assert False "deliberate failure with location"
+      msg `shouldSatisfy` isInfixOf expectedFile
+      msg `shouldSatisfy` isInfixOf (":" ++ expectedLine ++ ":")
+
+    it "reports only the smallest failing example for a stable origin" $ do
+      msg <- captureFailureText $
+        runHegelTest
+          ( (settings 200)
+              { settingsDerandomize = True
+              , settingsDatabase = Disabled
+              }
+          )
+          $ \tc -> do
+            xs <-
+              draw
+                tc
+                ( lists
+                    (integers def { rangeMin = Just 0, rangeMax = Just 0 })
+                    def
+                      { rangeMin = Just 0
+                      , rangeMax = Just 12
+                      }
+                )
+            assert (length xs < 10) ("expected list shorter than 10, got xs = " ++ show xs)
+      msg `shouldSatisfy` isInfixOf "expected list shorter than 10, got xs = [0,0,0,0,0,0,0,0,0,0]"
+      msg `shouldSatisfy` not . isInfixOf "got xs = [0,0,0,0,0,0,0,0,0,0,0]"
 
   describe "E2E: assume" $ do
     it "assume True does not reject" $ do

@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
 
 -- | Test runner and lifecycle management for Hegel.
 --
@@ -35,6 +36,8 @@ module Hegel.Client
     -- * Test operations
   , generateFromSchema
   , assume
+  , assert
+  , failure
   , note
   , target
   , startSpan
@@ -45,11 +48,20 @@ module Hegel.Client
 
 import Codec.CBOR.Term (Term (..))
 import Control.Concurrent.MVar
-import Control.Exception
-import Control.Monad (when, unless, void)
+import Control.Exception hiding (assert)
+import Control.Monad (replicateM_, when, unless, void)
 import Data.IORef
 import Data.Text (Text)
 import qualified Data.Text as T
+import GHC.Stack
+  ( CallStack
+  , HasCallStack
+  , SrcLoc (..)
+  , callStack
+  , getCallStack
+  , prettyCallStack
+  , withFrozenCallStack
+  )
 import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
 
@@ -78,6 +90,25 @@ newtype HegelTestFailure = HegelTestFailure String
   deriving (Show)
 
 instance Exception HegelTestFailure
+
+-- | Raised by Hegel's assertion helpers. Carries a call stack so we can report
+-- a stable source location to the server while still surfacing the full error
+-- message on the final replayed failure.
+data AssertionFailure = AssertionFailure
+  { assertionFailureMessage :: String
+  , assertionFailureCallStack :: CallStack
+  }
+
+instance Show AssertionFailure where
+  show AssertionFailure {..}
+    | null (getCallStack assertionFailureCallStack) = assertionFailureMessage
+    | otherwise =
+        assertionFailureMessage
+          ++ "\n"
+          ++ prettyCallStack assertionFailureCallStack
+
+instance Exception AssertionFailure where
+  displayException = show
 
 
 -- ---------------------------------------------------------------------------
@@ -267,6 +298,20 @@ generateFromSchema schema tc = do
 assume :: TestCase -> Bool -> IO ()
 assume _tc condition = unless condition $ throwIO AssumeRejected
 
+-- | Fails the current property with a message and captured call stack.
+failure :: HasCallStack => String -> IO a
+failure message =
+  withFrozenCallStack $
+    throwIO
+      AssertionFailure
+        { assertionFailureMessage = message
+        , assertionFailureCallStack = callStack
+        }
+
+-- | Asserts a property condition, reporting the call site on failure.
+assert :: HasCallStack => Bool -> String -> IO ()
+assert condition message = unless condition (withFrozenCallStack $ failure message)
+
 -- | Records a message that will be printed on the final (failing) run.
 note :: TestCase -> String -> IO ()
 note tc message = when (tcIsFinal tc) $ hPutStrLn stderr message
@@ -319,10 +364,23 @@ data TestOutcome
     -- ^ origin text, and optionally the exception (on final run)
 
 -- | Extracts a human-readable origin string from an exception.
--- Uses show on the exception since Haskell does not have the same
--- backtrace slot inspection as OCaml.
 extractOrigin :: SomeException -> Text
-extractOrigin = T.pack . show
+extractOrigin exn =
+  case fromException exn of
+    Just AssertionFailure {assertionFailureCallStack = stack} ->
+      maybe fallback (T.pack . formatSrcLoc) (firstSrcLoc stack)
+    Nothing -> fallback
+  where
+    fallback = T.pack (displayException exn)
+
+firstSrcLoc :: CallStack -> Maybe SrcLoc
+firstSrcLoc stack = snd <$> case getCallStack stack of
+  [] -> Nothing
+  frame : _ -> Just frame
+
+formatSrcLoc :: SrcLoc -> String
+formatSrcLoc SrcLoc {..} =
+  srcLocFile ++ ":" ++ show srcLocStartLine ++ ":" ++ show srcLocStartCol
 
 -- | Send mark_complete, swallowing StopTest errors.
 markComplete :: Channel -> Text -> Term -> IO ()
@@ -475,30 +533,16 @@ runTest client stgs testFn = do
 
   if nInteresting == 0 && passed
     then pure ()
-    else if nInteresting <= 1
+    else if nInteresting >= 1
       then do
-        when (nInteresting == 1) $ receiveAndRunTestCase True
-        unless passed $ throwIO (HegelTestFailure "Property test failed")
-      else do
-        -- Multiple interesting cases: replay all and collect exceptions
-        exns <- replayInteresting nInteresting receiveAndRunTestCase []
-        let formatted = zipWith
-              (\i e -> "  " ++ show i ++ ": " ++ show e)
-              [(0::Int)..]
-              exns
-        throwIO $ HegelTestFailure $
-          "Multiple failures (" ++ show (length exns) ++ "):\n"
-          ++ unlines formatted
-
--- | Replays interesting test cases, collecting exceptions.
-replayInteresting :: Int -> (Bool -> IO ()) -> [SomeException] -> IO [SomeException]
-replayInteresting 0 _ acc = pure (reverse acc)
-replayInteresting remaining receiveAndRun acc = do
-  let expectedMsg = "Expected test case " ++ show (length acc)
-                    ++ " to fail but it didn't"
-  exn <- (receiveAndRun True >> pure (toException (HegelTestFailure expectedMsg)))
-    `catch` (\(e :: SomeException) -> pure e)
-  replayInteresting (remaining - 1) receiveAndRun (exn : acc)
+        firstFailure <- try (receiveAndRunTestCase True)
+        -- Drain any extra interesting cases quietly to keep the control
+        -- channel in sync, but only surface the smallest final failure.
+        replicateM_ (nInteresting - 1) (receiveAndRunTestCase False)
+        case firstFailure of
+          Left (e :: SomeException) -> throwIO e
+          Right () -> unless passed $ throwIO (HegelTestFailure "Property test failed")
+      else unless passed $ throwIO (HegelTestFailure "Property test failed")
 
 
 -- ---------------------------------------------------------------------------

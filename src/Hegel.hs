@@ -11,7 +11,7 @@
 -- main :: IO ()
 -- main = 'runHegelTest_' $ \\tc -> do
 --   n <- 'draw' tc ('integers' def)
---   assert (n == n)
+--   assert (n == n) "integer not equal to itself"
 -- @
 module Hegel
   ( -- * Running tests
@@ -29,6 +29,8 @@ module Hegel
     -- * Drawing values
     draw,
     assume,
+    assert,
+    failure,
     note,
     target,
 
@@ -96,10 +98,12 @@ import Hegel.Client
     TestCase,
     Verbosity (..),
     assume,
+    assert,
     defaultSettings,
     note,
     settings,
     target,
+    failure,
   )
 import Hegel.Conformance (getTestCases, writeMetrics)
 import Hegel.Generator (Generator, draw, flatMap, gfilter, gmap)

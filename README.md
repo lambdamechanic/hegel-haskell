@@ -19,7 +19,7 @@ main :: IO ()
 main = runHegelTest_ $ \tc -> do
   a <- draw tc (integers def { rangeMin = Just (-1000), rangeMax = Just 1000 })
   b <- draw tc (integers def { rangeMin = Just (-1000), rangeMax = Just 1000 })
-  assert (a + b == b + a)
+  assert (a + b == b + a) "addition should be commutative"
 ```
 
 Hegel generates 100 random input pairs and reports the minimal counterexample
