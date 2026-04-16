@@ -5,16 +5,6 @@ synopsis:      Property-based testing powered by Hypothesis
 license:       MIT
 build-type:    Simple
 
-flag tasty
-  description: Build Tasty integration module
-  default:     False
-  manual:      True
-
-flag hspec
-  description: Build Hspec integration module
-  default:     False
-  manual:      True
-
 common shared
   ghc-options:      -Wall -Wcompat -threaded
   default-language: GHC2021
@@ -47,16 +37,6 @@ library
     , process       >=1.6
     , stm           >=2.5
     , text          >=2.0
-
-  if flag(tasty)
-    exposed-modules: Hegel.Tasty
-    build-depends:   tasty >=1.4
-
-  if flag(hspec)
-    exposed-modules: Hegel.Hspec
-    build-depends:
-      , hspec      >=2.10
-      , hspec-core >=2.10
 
 test-suite hegel-test
   import:         shared
