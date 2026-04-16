@@ -17,8 +17,8 @@ import Hegel
 
 main :: IO ()
 main = runHegelTest_ $ \tc -> do
-  a <- draw tc (integers (Just (-1000)) (Just 1000))
-  b <- draw tc (integers (Just (-1000)) (Just 1000))
+  a <- draw tc (integers def { minValue = Just (-1000), maxValue = Just 1000 })
+  b <- draw tc (integers def { minValue = Just (-1000), maxValue = Just 1000 })
   assert (a + b == b + a)
 ```
 
@@ -33,14 +33,14 @@ framework out of the box:
 ```haskell
 -- With Hspec
 it "addition is commutative" $ runHegelTest_ $ \tc -> do
-  x <- draw tc (integers Nothing Nothing)
-  y <- draw tc (integers Nothing Nothing)
+  x <- draw tc (integers def)
+  y <- draw tc (integers def)
   x + y `shouldBe` y + x
 
 -- With Tasty/HUnit
 testCase "addition is commutative" $ runHegelTest_ $ \tc -> do
-  x <- draw tc (integers Nothing Nothing)
-  y <- draw tc (integers Nothing Nothing)
+  x <- draw tc (integers def)
+  y <- draw tc (integers def)
   assertEqual "" (x + y) (y + x)
 ```
 

@@ -20,6 +20,7 @@ module Hegel.Generator.Combinators
 
 import Codec.CBOR.Term (Term (..))
 import Data.Array (listArray, (!))
+import Data.Default (def)
 import Data.Maybe (catMaybes, isJust)
 import Data.Text (Text)
 
@@ -31,7 +32,13 @@ import Hegel.Generator
   , labelOneOf
   , labelTuple
   )
-import Hegel.Generator.Primitives (integers, ipv4Addresses, ipv6Addresses, just)
+import Hegel.Generator.Primitives
+  ( RangeOpts (..)
+  , integers
+  , ipv4Addresses
+  , ipv6Addresses
+  , just
+  )
 
 -- ----------------------------------------------------------------------------
 -- CBOR extraction helper
@@ -56,7 +63,10 @@ sampledFrom [] = error "sampledFrom: requires at least one element"
 sampledFrom options =
   let n   = length options
       arr = listArray (0, n - 1) options
-  in fmap (arr !) (integers (Just 0) (Just (n - 1)))
+  in fmap (arr !) (integers def
+      { minValue = Just 0
+      , maxValue = Just (n - 1)
+      })
 
 -- ----------------------------------------------------------------------------
 -- oneOf

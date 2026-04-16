@@ -32,6 +32,6 @@ main = do
   let maxSize = getIntParam params "max_size"
   testCases <- getTestCases
   runHegelTest (settings testCases) $ \tc -> do
-    t <- draw tc (text minSize maxSize)
+    t <- draw tc (text def { minValue = minSize, maxValue = maxSize })
     -- T.length counts Unicode codepoints
     writeMetrics [("length", show (T.length t))]

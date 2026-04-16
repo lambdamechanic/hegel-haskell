@@ -14,6 +14,10 @@ module Hegel.Generator.Primitives
   , binary
   , just
 
+    -- * Range options
+  , RangeOpts (..)
+  , defaultRangeOpts
+
     -- * Float options
   , FloatOpts (..)
   , defaultFloatOpts
@@ -32,6 +36,7 @@ module Hegel.Generator.Primitives
 
 import Codec.CBOR.Term (Term (..))
 import Data.ByteString (ByteString)
+import Data.Default (Default (def))
 import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text (Text)
 
@@ -83,17 +88,35 @@ booleans = Basic
   (TMap [(TString "type", TString "boolean")])
   extractBool
 
+-- | Generic min/max bounds used by range-limited generators.
+data RangeOpts a = RangeOpts
+  { minValue :: Maybe a
+  , maxValue :: Maybe a
+  } deriving (Eq, Show)
+
+instance Default (RangeOpts a) where
+  def = RangeOpts
+    { minValue = Nothing
+    , maxValue = Nothing
+    }
+
+-- | Default range options with no explicit bounds.
+defaultRangeOpts :: RangeOpts a
+defaultRangeOpts = def
+
 -- | Generator for integer values within optional bounds.
 --
 -- Schema: @{\"type\": \"integer\", \"min_value\"?: N, \"max_value\"?: N}@
-integers :: Maybe Int -> Maybe Int -> Generator Int
-integers minVal maxVal =
+integers :: RangeOpts Int -> Generator Int
+integers opts =
   case (minVal, maxVal) of
     (Just lo, Just hi) | lo > hi ->
       error $ "integers: max_value=" ++ show hi ++ " < min_value=" ++ show lo
     _ -> ()
   `seq` Basic (TMap pairs) extractInt
   where
+    minVal = minValue opts
+    maxVal = maxValue opts
     pairs = catMaybes
       [ Just (TString "type", TString "integer")
       , fmap (\v -> (TString "min_value", TInt v)) minVal
@@ -110,17 +133,20 @@ data FloatOpts = FloatOpts
   , floatAllowInfinity :: !(Maybe Bool)
   } deriving (Eq, Show)
 
+instance Default FloatOpts where
+  def = FloatOpts
+    { floatMinValue      = Nothing
+    , floatMaxValue      = Nothing
+    , floatExcludeMin    = False
+    , floatExcludeMax    = False
+    , floatAllowNan      = Nothing
+    , floatAllowInfinity = Nothing
+    }
+
 -- | Default float options: no bounds, no exclusions, nan/infinity determined
 -- by bounds.
 defaultFloatOpts :: FloatOpts
-defaultFloatOpts = FloatOpts
-  { floatMinValue      = Nothing
-  , floatMaxValue      = Nothing
-  , floatExcludeMin    = False
-  , floatExcludeMax    = False
-  , floatAllowNan      = Nothing
-  , floatAllowInfinity = Nothing
-  }
+defaultFloatOpts = def
 
 -- | Generator for floating-point values.
 --
@@ -175,8 +201,8 @@ floats opts =
 -- | Generator for Unicode text strings.
 --
 -- Schema: @{\"type\": \"string\", \"min_size\": N, \"max_size\"?: N}@
-text :: Maybe Int -> Maybe Int -> Generator Text
-text minSize maxSize =
+text :: RangeOpts Int -> Generator Text
+text opts =
   (if ms < 0
      then error $ "text: min_size=" ++ show ms ++ " must be non-negative"
      else ())
@@ -190,6 +216,8 @@ text minSize maxSize =
   `seq`
   Basic (TMap pairs) extractText
   where
+    minSize = minValue opts
+    maxSize = maxValue opts
     ms = fromMaybe 0 minSize
     pairs = catMaybes
       [ Just (TString "type",     TString "string")
@@ -200,8 +228,8 @@ text minSize maxSize =
 -- | Generator for binary byte strings.
 --
 -- Schema: @{\"type\": \"binary\", \"min_size\": N, \"max_size\"?: N}@
-binary :: Maybe Int -> Maybe Int -> Generator ByteString
-binary minSize maxSize =
+binary :: RangeOpts Int -> Generator ByteString
+binary opts =
   (if ms < 0
      then error $ "binary: min_size=" ++ show ms ++ " must be non-negative"
      else ())
@@ -215,6 +243,8 @@ binary minSize maxSize =
   `seq`
   Basic (TMap pairs) extractBytes
   where
+    minSize = minValue opts
+    maxSize = maxValue opts
     ms = fromMaybe 0 minSize
     pairs = catMaybes
       [ Just (TString "type",     TString "binary")

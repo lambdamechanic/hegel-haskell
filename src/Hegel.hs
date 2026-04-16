@@ -5,11 +5,12 @@
 -- = Getting started
 --
 -- @
+-- import Data.Default (def)
 -- import Hegel
 --
 -- main :: IO ()
 -- main = 'runHegelTest_' $ \\tc -> do
---   n <- 'draw' tc ('integers' Nothing Nothing)
+--   n <- 'draw' tc ('integers' def)
 --   assert (n == n)
 -- @
 module Hegel
@@ -20,6 +21,7 @@ module Hegel
     Settings (..),
     defaultSettings,
     settings,
+    def,
     HealthCheck (..),
     Verbosity (..),
     Database (..),
@@ -40,6 +42,8 @@ module Hegel
     booleans,
     integers,
     floats,
+    RangeOpts (..),
+    defaultRangeOpts,
     FloatOpts (..),
     defaultFloatOpts,
     text,
@@ -81,6 +85,7 @@ module Hegel
   )
 where
 
+import Data.Default (def)
 import Hegel.Client
   ( AssumeRejected (..),
     DataExhausted (..),
@@ -110,11 +115,13 @@ import Hegel.Generator.Combinators
   )
 import Hegel.Generator.Primitives
   ( FloatOpts (..),
+    RangeOpts (..),
     binary,
     booleans,
     dates,
     datetimes,
     defaultFloatOpts,
+    defaultRangeOpts,
     domains,
     emails,
     floats,

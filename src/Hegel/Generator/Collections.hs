@@ -15,6 +15,7 @@ import Codec.CBOR.Term (Term (..))
 import Data.Maybe (catMaybes, fromMaybe)
 
 import Hegel.Generator (Generator (..), asBasic)
+import Hegel.Generator.Primitives (RangeOpts (..))
 
 -- ----------------------------------------------------------------------------
 -- Lists
@@ -30,8 +31,8 @@ import Hegel.Generator (Generator (..), asBasic)
 --
 -- 2. If the element generator is non-basic: uses 'CompositeList' with the
 --    collection protocol to generate elements one at a time.
-lists :: Generator a -> Maybe Int -> Maybe Int -> Generator [a]
-lists elements minSize maxSize =
+lists :: Generator a -> RangeOpts Int -> Generator [a]
+lists elements opts =
   let ms = fromMaybe 0 minSize
   in
   (if ms < 0
@@ -60,6 +61,9 @@ lists elements minSize maxSize =
 
     Nothing ->
       CompositeList elements ms maxSize
+  where
+    minSize = minValue opts
+    maxSize = maxValue opts
 
 -- ----------------------------------------------------------------------------
 -- Hashmaps
@@ -73,8 +77,8 @@ lists elements minSize maxSize =
 --
 -- Schema: @{\"type\": \"dict\", \"keys\": kSchema, \"values\": vSchema,
 -- \"min_size\": N, \"max_size\"?: N}@
-hashmaps :: Generator k -> Generator v -> Maybe Int -> Maybe Int -> Generator [(k, v)]
-hashmaps keys values minSize maxSize =
+hashmaps :: Generator k -> Generator v -> RangeOpts Int -> Generator [(k, v)]
+hashmaps keys values opts =
   let ms = fromMaybe 0 minSize in
   (if ms < 0
      then error $ "hashmaps: min_size=" ++ show ms ++ " must be non-negative"
@@ -107,3 +111,6 @@ hashmaps keys values minSize maxSize =
         TList [k, v] -> (keyTransform k, valTransform v)
         _            -> error "hashmaps: expected [k, v] pair from server"
   in Basic (TMap pairs) transform
+  where
+    minSize = minValue opts
+    maxSize = maxValue opts

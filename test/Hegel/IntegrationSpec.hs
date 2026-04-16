@@ -12,21 +12,21 @@ spec = do
   describe "E2E: simple passing test" $ do
     it "integers are self-equal" $ do
       runHegelTest (settings 10) $ \tc -> do
-        n <- draw tc (integers Nothing Nothing)
+        n <- draw tc (integers def)
         when (n /= n) $
           error "integer not equal to itself"
 
   describe "E2E: simple failing test" $ do
     it "catches HegelTestFailure" $ do
       let action = runHegelTest (settings 10) $ \tc -> do
-            _ <- draw tc (integers (Just 0) (Just 100))
+            _ <- draw tc (integers def { minValue = Just 0, maxValue = Just 100 })
             error "deliberate failure"
       action `shouldThrow` anyException
 
   describe "E2E: assume" $ do
     it "assume True does not reject" $ do
       runHegelTest (settings 10) $ \tc -> do
-        n <- draw tc (integers Nothing Nothing)
+        n <- draw tc (integers def)
         assume tc True
         when (n /= n) $
           error "unreachable"
@@ -35,7 +35,7 @@ spec = do
       -- All test cases are rejected, but the test should still complete
       -- (it just won't find any valid cases, which is fine for low counts)
       runHegelTest (settings 5) $ \tc -> do
-        n <- draw tc (integers (Just 0) (Just 100))
+        n <- draw tc (integers def { minValue = Just 0, maxValue = Just 100 })
         assume tc (n > 50)
         -- If we get here, n > 50 holds
         pure ()
@@ -44,21 +44,21 @@ spec = do
     it "draws booleans, integers, floats, text, and binary" $ do
       runHegelTest (settings 10) $ \tc -> do
         _ <- draw tc booleans
-        _ <- draw tc (integers (Just 0) (Just 100))
-        _ <- draw tc (floats defaultFloatOpts { floatAllowNan = Just False, floatAllowInfinity = Just False })
-        _ <- draw tc (text Nothing (Just 50))
-        _ <- draw tc (binary Nothing (Just 50))
+        _ <- draw tc (integers def { minValue = Just 0, maxValue = Just 100 })
+        _ <- draw tc (floats def { floatAllowNan = Just False, floatAllowInfinity = Just False })
+        _ <- draw tc (text def { maxValue = Just 50 })
+        _ <- draw tc (binary def { maxValue = Just 50 })
         pure ()
 
   describe "E2E: note and target" $ do
     it "note records a message without failure" $ do
       runHegelTest (settings 5) $ \tc -> do
-        n <- draw tc (integers Nothing Nothing)
+        n <- draw tc (integers def)
         note tc ("Generated value: " ++ show n)
         pure ()
 
     it "target guides the search" $ do
       runHegelTest (settings 10) $ \tc -> do
-        n <- draw tc (integers (Just 0) (Just 1000))
+        n <- draw tc (integers def { minValue = Just 0, maxValue = Just 1000 })
         target tc (fromIntegral n) "maximize n"
         pure ()

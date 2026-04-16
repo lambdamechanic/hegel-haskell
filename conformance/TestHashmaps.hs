@@ -26,7 +26,7 @@ getIntParam m k = round <$> (getNumber =<< Map.lookup k m)
     getNumber _ = Nothing
 
 getIntParamDefault :: Map.Map String Value -> String -> Int -> Int
-getIntParamDefault m k def = fromMaybe def (getIntParam m k)
+getIntParamDefault m k defaultValue = fromMaybe defaultValue (getIntParam m k)
 
 getTextParam :: Map.Map String Value -> String -> Maybe Text
 getTextParam m k = getText =<< Map.lookup k m
@@ -50,9 +50,9 @@ main = do
   testCases <- getTestCases
   if keyType == "string"
     then runHegelTest (settings testCases) $ \tc -> do
-      let keyGen = text (Just 1) (Just 10)
-      let valGen = integers (Just minValue) (Just maxValue)
-      let mapGen = hashmaps keyGen valGen (Just minSize) (Just maxSize)
+      let keyGen = text def { minValue = Just 1, maxValue = Just 10 }
+      let valGen = integers def { minValue = Just minValue, maxValue = Just maxValue }
+      let mapGen = hashmaps keyGen valGen def { minValue = Just minSize, maxValue = Just maxSize }
       pairs <- draw tc mapGen
       let len = length pairs
       let vals = map snd pairs
@@ -66,9 +66,9 @@ main = do
           ("max_value", intOrNull maxVal)
         ]
     else runHegelTest (settings testCases) $ \tc -> do
-      let keyGen = integers (Just minKey) (Just maxKey)
-      let valGen = integers (Just minValue) (Just maxValue)
-      let mapGen = hashmaps keyGen valGen (Just minSize) (Just maxSize)
+      let keyGen = integers def { minValue = Just minKey, maxValue = Just maxKey }
+      let valGen = integers def { minValue = Just minValue, maxValue = Just maxValue }
+      let mapGen = hashmaps keyGen valGen def { minValue = Just minSize, maxValue = Just maxSize }
       pairs <- draw tc mapGen
       let len = length pairs
       let keys = map fst pairs

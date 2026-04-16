@@ -44,8 +44,8 @@ main = do
     -- new_collection and collection_more commands. This is required so that
     -- the error-mode conformance tests (stop_test_on_collection_more,
     -- stop_test_on_new_collection) work correctly.
-    let elemGen = gfilter (const True) (integers minVal maxVal)
-    let listGen = lists elemGen minSize maxSize
+    let elemGen = gfilter (const True) (integers def { minValue = minVal, maxValue = maxVal })
+    let listGen = lists elemGen def { minValue = minSize, maxValue = maxSize }
     items <- draw tc listGen
     let len = length items
     let minElem = if null items then Nothing else Just (minimum items)

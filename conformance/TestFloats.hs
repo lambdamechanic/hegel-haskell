@@ -31,7 +31,7 @@ getBoolParam m k = getBool =<< Map.lookup k m
     getBool _ = Nothing
 
 getBoolParamDefault :: Map.Map String Value -> String -> Bool -> Bool
-getBoolParamDefault m k def = fromMaybe def (getBoolParam m k)
+getBoolParamDefault m k defaultValue = fromMaybe defaultValue (getBoolParam m k)
 
 -- | Format a float for JSON output. NaN becomes "null", +Inf becomes "1e308",
 -- -Inf becomes "-1e308", otherwise show the number.
@@ -55,7 +55,7 @@ main = do
   let allowNan = getBoolParam params "allow_nan"
   let allowInf = getBoolParam params "allow_infinity"
   let opts =
-        defaultFloatOpts
+        def
           { floatMinValue = minVal,
             floatMaxValue = maxVal,
             floatExcludeMin = excludeMin,
