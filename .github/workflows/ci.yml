@@ -61,7 +61,7 @@ jobs:
 
       - name: Check Cabal metadata
         run: |
-          cabal check | tee /tmp/cabal-check.log
+          cabal check 2>&1 | tee /tmp/cabal-check.log
           ! grep -q '^Warning:' /tmp/cabal-check.log
 
       - name: Install hlint
