@@ -37,10 +37,15 @@ module Hegel.Generator.Primitives
 import Codec.CBOR.Term (Term (..))
 import Data.ByteString (ByteString)
 import Data.Default (Default (def))
-import Data.Maybe (catMaybes, fromMaybe, isJust)
+import Data.Maybe (catMaybes, isJust)
 import Data.Text (Text)
 
 import Hegel.Generator (Generator (..))
+import Hegel.Generator.Range
+  ( RangeOpts (..)
+  , defaultRangeOpts
+  , validateSizeBounds
+  )
 
 -- ----------------------------------------------------------------------------
 -- CBOR extraction helpers
@@ -88,25 +93,6 @@ booleans = Basic
   (TMap [(TString "type", TString "boolean")])
   extractBool
 
--- | Generic lower and upper bounds used by range-limited generators.
---
--- Collection-like generators interpret these as schema @min_size@ and
--- @max_size@ bounds.
-data RangeOpts a = RangeOpts
-  { rangeMin :: !(Maybe a)
-  , rangeMax :: !(Maybe a)
-  } deriving (Eq, Show)
-
-instance Default (RangeOpts a) where
-  def = RangeOpts
-    { rangeMin = Nothing
-    , rangeMax = Nothing
-    }
-
--- | Default range options with no explicit bounds.
-defaultRangeOpts :: RangeOpts a
-defaultRangeOpts = def
-
 -- | Generator for integer values within optional bounds.
 --
 -- Schema: @{\"type\": \"integer\", \"min_value\"?: N, \"max_value\"?: N}@
@@ -143,7 +129,7 @@ instance Default FloatOpts where
     }
 
 -- | Default float options: no bounds, no exclusions, nan/infinity determined
--- by bounds.
+-- by bounds. Equivalent to 'def'; new code can use 'def' directly.
 defaultFloatOpts :: FloatOpts
 defaultFloatOpts = def
 
@@ -207,51 +193,29 @@ floats FloatOpts
 --
 -- Schema: @{\"type\": \"string\", \"min_size\": N, \"max_size\"?: N}@
 text :: RangeOpts Int -> Generator Text
-text RangeOpts {rangeMin = minSize, rangeMax = maxSize} =
-  (if ms < 0
-     then error $ "text: min_size=" ++ show ms ++ " must be non-negative"
-     else ())
-  `seq`
-  (case maxSize of
-     Just mx | mx < 0 ->
-       error $ "text: max_size=" ++ show mx ++ " must be non-negative"
-     Just mx | ms > mx ->
-       error $ "text: max_size=" ++ show mx ++ " < min_size=" ++ show ms
-     _ -> ())
-  `seq`
+text opts =
+  let (ms, maxSize) = validateSizeBounds "text" opts
+      pairs = catMaybes
+        [ Just (TString "type",     TString "string")
+        , Just (TString "min_size", TInt ms)
+        , fmap (\v -> (TString "max_size", TInt v)) maxSize
+        ]
+  in
   Basic (TMap pairs) extractText
-  where
-    ms = fromMaybe 0 minSize
-    pairs = catMaybes
-      [ Just (TString "type",     TString "string")
-      , Just (TString "min_size", TInt ms)
-      , fmap (\v -> (TString "max_size", TInt v)) maxSize
-      ]
 
 -- | Generator for binary byte strings.
 --
 -- Schema: @{\"type\": \"binary\", \"min_size\": N, \"max_size\"?: N}@
 binary :: RangeOpts Int -> Generator ByteString
-binary RangeOpts {rangeMin = minSize, rangeMax = maxSize} =
-  (if ms < 0
-     then error $ "binary: min_size=" ++ show ms ++ " must be non-negative"
-     else ())
-  `seq`
-  (case maxSize of
-     Just mx | mx < 0 ->
-       error $ "binary: max_size=" ++ show mx ++ " must be non-negative"
-     Just mx | ms > mx ->
-       error $ "binary: max_size=" ++ show mx ++ " < min_size=" ++ show ms
-     _ -> ())
-  `seq`
+binary opts =
+  let (ms, maxSize) = validateSizeBounds "binary" opts
+      pairs = catMaybes
+        [ Just (TString "type",     TString "binary")
+        , Just (TString "min_size", TInt ms)
+        , fmap (\v -> (TString "max_size", TInt v)) maxSize
+        ]
+  in
   Basic (TMap pairs) extractBytes
-  where
-    ms = fromMaybe 0 minSize
-    pairs = catMaybes
-      [ Just (TString "type",     TString "binary")
-      , Just (TString "min_size", TInt ms)
-      , fmap (\v -> (TString "max_size", TInt v)) maxSize
-      ]
 
 -- | Generator that always produces the given constant value.
 --

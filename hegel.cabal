@@ -30,6 +30,8 @@ library
     Hegel.Generator.Primitives
     Hegel.Protocol
     Hegel.Session
+  other-modules:
+    Hegel.Generator.Range
 
   build-depends:
     , array         >=0.5      && <0.6
