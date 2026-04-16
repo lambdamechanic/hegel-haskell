@@ -51,8 +51,16 @@ jobs:
           fi
 
           if [[ "$current_version" == "$base_version" ]]; then
-            echo "::error file=${cabal_file#./}::PRs merged to main must bump the package version. Base version is $base_version."
-            exit 1
+            package_name="$(awk -F: '/^name:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$cabal_file")"
+            package_url="https://hackage.haskell.org/package/${package_name}-${base_version}/${package_name}.cabal"
+
+            if curl --silent --show-error --fail --head "$package_url" >/dev/null; then
+              echo "::error file=${cabal_file#./}::PRs merged to main must bump the package version once ${package_name}-${base_version} is published on Hackage."
+              exit 1
+            fi
+
+            echo "Package version remains at $base_version, which is allowed because it is not yet published on Hackage."
+            exit 0
           fi
 
           highest_version="$(printf '%s\n%s\n' "$base_version" "$current_version" | sort -V | tail -n 1)"
