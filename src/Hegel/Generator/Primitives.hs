@@ -93,8 +93,8 @@ booleans = Basic
 -- Collection-like generators interpret these as schema @min_size@ and
 -- @max_size@ bounds.
 data RangeOpts a = RangeOpts
-  { rangeMin :: Maybe a
-  , rangeMax :: Maybe a
+  { rangeMin :: !(Maybe a)
+  , rangeMax :: !(Maybe a)
   } deriving (Eq, Show)
 
 instance Default (RangeOpts a) where
