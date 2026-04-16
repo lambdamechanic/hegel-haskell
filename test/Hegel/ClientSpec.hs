@@ -8,25 +8,24 @@ import Hegel.Client
 
 spec :: Spec
 spec = do
-  describe "defaultSettings" $ do
-    it "detects CI from environment" $ do
-      -- When not in CI, defaults should have derandomize=False
-      -- Note: this test may behave differently in CI environments
-      stgs <- defaultSettings
+  describe "Default Settings" $ do
+    it "provides pure non-CI defaults" $ do
+      let stgs = defaultSettings
       settingsTestCases stgs `shouldBe` 100
-      settingsVerbosity stgs `shouldBe` Normal
-      settingsSeed stgs `shouldBe` Nothing
-      settingsSuppressHealthCheck stgs `shouldBe` []
-
-  describe "settings convenience constructor" $ do
-    it "creates settings with the given test case count" $ do
-      let stgs = settings 200
-      settingsTestCases stgs `shouldBe` 200
       settingsVerbosity stgs `shouldBe` Normal
       settingsSeed stgs `shouldBe` Nothing
       settingsDerandomize stgs `shouldBe` False
       settingsDatabase stgs `shouldBe` Unset
       settingsSuppressHealthCheck stgs `shouldBe` []
+
+    it "can be updated through record syntax without exposing the constructor" $ do
+      let stgs =
+            defaultSettings
+              { settingsTestCases = 200
+              , settingsDatabase = DatabasePath ".hegel/examples"
+              }
+      settingsTestCases stgs `shouldBe` 200
+      settingsDatabase stgs `shouldBe` DatabasePath ".hegel/examples"
 
   describe "healthCheckToString" $ do
     it "maps FilterTooMuch correctly" $ do

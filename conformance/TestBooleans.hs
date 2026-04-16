@@ -8,6 +8,6 @@ import Hegel
 main :: IO ()
 main = do
   testCases <- getTestCases
-  runHegelTest (settings testCases) $ \tc -> do
+  runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
     b <- draw tc booleans
     writeMetrics [("value", if b then "true" else "false")]

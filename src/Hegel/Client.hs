@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
 
 -- | Test runner and lifecycle management for Hegel.
 --
@@ -21,9 +22,15 @@ module Hegel.Client
     -- * Verbosity and database settings
   , Verbosity (..)
   , Database (..)
-  , Settings (..)
+  , Settings
+      ( settingsTestCases
+      , settingsVerbosity
+      , settingsSeed
+      , settingsDerandomize
+      , settingsDatabase
+      , settingsSuppressHealthCheck
+      )
   , defaultSettings
-  , settings
 
     -- * Test case state
   , TestCase (..)
@@ -35,6 +42,8 @@ module Hegel.Client
     -- * Test operations
   , generateFromSchema
   , assume
+  , assert
+  , failure
   , note
   , target
   , startSpan
@@ -45,12 +54,21 @@ module Hegel.Client
 
 import Codec.CBOR.Term (Term (..))
 import Control.Concurrent.MVar
-import Control.Exception
-import Control.Monad (when, unless, void)
+import Control.Exception hiding (assert)
+import Control.Monad (replicateM_, when, unless, void)
+import Data.Default (Default (def))
 import Data.IORef
 import Data.Text (Text)
 import qualified Data.Text as T
-import System.Environment (lookupEnv)
+import GHC.Stack
+  ( CallStack
+  , HasCallStack
+  , SrcLoc (..)
+  , callStack
+  , getCallStack
+  , prettyCallStack
+  , withFrozenCallStack
+  )
 import System.IO (hPutStrLn, stderr)
 
 import Hegel.Connection
@@ -78,6 +96,25 @@ newtype HegelTestFailure = HegelTestFailure String
   deriving (Show)
 
 instance Exception HegelTestFailure
+
+-- | Raised by Hegel's assertion helpers. Carries a call stack so we can report
+-- a stable source location to the server while still surfacing the full error
+-- message on the final replayed failure.
+data AssertionFailure = AssertionFailure
+  { assertionFailureMessage :: String
+  , assertionFailureCallStack :: CallStack
+  }
+
+instance Show AssertionFailure where
+  show AssertionFailure {..}
+    | null (getCallStack assertionFailureCallStack) = assertionFailureMessage
+    | otherwise =
+        assertionFailureMessage
+          ++ "\n"
+          ++ prettyCallStack assertionFailureCallStack
+
+instance Exception AssertionFailure where
+  displayException = show
 
 
 -- ---------------------------------------------------------------------------
@@ -125,66 +162,20 @@ data Settings = Settings
   , settingsSuppressHealthCheck :: [HealthCheck]
   } deriving (Show, Eq)
 
-
--- ---------------------------------------------------------------------------
--- CI detection
--- ---------------------------------------------------------------------------
-
--- | CI environment variables to check for auto-detection. Each entry is
--- @(varName, expectedValue)@ where 'Nothing' means "any value".
-ciVars :: [(String, Maybe String)]
-ciVars =
-  [ ("CI", Nothing)
-  , ("TF_BUILD", Just "true")
-  , ("BUILDKITE", Just "true")
-  , ("CIRCLECI", Just "true")
-  , ("CIRRUS_CI", Just "true")
-  , ("CODEBUILD_BUILD_ID", Nothing)
-  , ("GITHUB_ACTIONS", Just "true")
-  , ("GITLAB_CI", Nothing)
-  , ("HEROKU_TEST_RUN_ID", Nothing)
-  , ("TEAMCITY_VERSION", Nothing)
-  ]
-
--- | Returns 'True' if a CI environment is detected.
-isInCI :: IO Bool
-isInCI = anyM checkVar ciVars
- where
-  checkVar (key, expected) = do
-    val <- lookupEnv key
-    pure $ case (val, expected) of
-      (Just _, Nothing)  -> True
-      (Just v, Just expV) -> v == expV
-      (Nothing, _)       -> False
-  anyM _ []     = pure False
-  anyM f (x:xs) = do
-    b <- f x
-    if b then pure True else anyM f xs
-
--- | Creates settings with defaults. Detects CI environments automatically.
-defaultSettings :: IO Settings
-defaultSettings = do
-  inCI <- isInCI
-  pure Settings
+instance Default Settings where
+  def = Settings
     { settingsTestCases = 100
     , settingsVerbosity = Normal
     , settingsSeed = Nothing
-    , settingsDerandomize = inCI
-    , settingsDatabase = if inCI then Disabled else Unset
+    , settingsDerandomize = False
+    , settingsDatabase = Unset
     , settingsSuppressHealthCheck = []
     }
 
--- | Convenience: create settings with the given number of test cases
--- and non-CI defaults for other fields.
-settings :: Int -> Settings
-settings n = Settings
-  { settingsTestCases = n
-  , settingsVerbosity = Normal
-  , settingsSeed = Nothing
-  , settingsDerandomize = False
-  , settingsDatabase = Unset
-  , settingsSuppressHealthCheck = []
-  }
+
+-- | Pure baseline settings before any runtime-specific overrides are applied.
+defaultSettings :: Settings
+defaultSettings = def
 
 
 -- ---------------------------------------------------------------------------
@@ -267,6 +258,20 @@ generateFromSchema schema tc = do
 assume :: TestCase -> Bool -> IO ()
 assume _tc condition = unless condition $ throwIO AssumeRejected
 
+-- | Fails the current property with a message and captured call stack.
+failure :: HasCallStack => String -> IO a
+failure message =
+  withFrozenCallStack $
+    throwIO
+      AssertionFailure
+        { assertionFailureMessage = message
+        , assertionFailureCallStack = callStack
+        }
+
+-- | Asserts a property condition, reporting the call site on failure.
+assert :: HasCallStack => Bool -> String -> IO ()
+assert condition message = unless condition (withFrozenCallStack $ failure message)
+
 -- | Records a message that will be printed on the final (failing) run.
 note :: TestCase -> String -> IO ()
 note tc message = when (tcIsFinal tc) $ hPutStrLn stderr message
@@ -319,10 +324,23 @@ data TestOutcome
     -- ^ origin text, and optionally the exception (on final run)
 
 -- | Extracts a human-readable origin string from an exception.
--- Uses show on the exception since Haskell does not have the same
--- backtrace slot inspection as OCaml.
 extractOrigin :: SomeException -> Text
-extractOrigin = T.pack . show
+extractOrigin exn =
+  case fromException exn of
+    Just AssertionFailure {assertionFailureCallStack = stack} ->
+      maybe fallback (T.pack . formatSrcLoc) (firstSrcLoc stack)
+    Nothing -> fallback
+  where
+    fallback = T.pack (displayException exn)
+
+firstSrcLoc :: CallStack -> Maybe SrcLoc
+firstSrcLoc stack = snd <$> case getCallStack stack of
+  [] -> Nothing
+  frame : _ -> Just frame
+
+formatSrcLoc :: SrcLoc -> String
+formatSrcLoc SrcLoc {..} =
+  srcLocFile ++ ":" ++ show srcLocStartLine ++ ":" ++ show srcLocStartCol
 
 -- | Send mark_complete, swallowing StopTest errors.
 markComplete :: Channel -> Text -> Term -> IO ()
@@ -475,30 +493,16 @@ runTest client stgs testFn = do
 
   if nInteresting == 0 && passed
     then pure ()
-    else if nInteresting <= 1
+    else if nInteresting >= 1
       then do
-        when (nInteresting == 1) $ receiveAndRunTestCase True
-        unless passed $ throwIO (HegelTestFailure "Property test failed")
-      else do
-        -- Multiple interesting cases: replay all and collect exceptions
-        exns <- replayInteresting nInteresting receiveAndRunTestCase []
-        let formatted = zipWith
-              (\i e -> "  " ++ show i ++ ": " ++ show e)
-              [(0::Int)..]
-              exns
-        throwIO $ HegelTestFailure $
-          "Multiple failures (" ++ show (length exns) ++ "):\n"
-          ++ unlines formatted
-
--- | Replays interesting test cases, collecting exceptions.
-replayInteresting :: Int -> (Bool -> IO ()) -> [SomeException] -> IO [SomeException]
-replayInteresting 0 _ acc = pure (reverse acc)
-replayInteresting remaining receiveAndRun acc = do
-  let expectedMsg = "Expected test case " ++ show (length acc)
-                    ++ " to fail but it didn't"
-  exn <- (receiveAndRun True >> pure (toException (HegelTestFailure expectedMsg)))
-    `catch` (\(e :: SomeException) -> pure e)
-  replayInteresting (remaining - 1) receiveAndRun (exn : acc)
+        firstFailure <- try (receiveAndRunTestCase True)
+        -- Drain any extra interesting cases quietly to keep the control
+        -- channel in sync, but only surface the smallest final failure.
+        replicateM_ (nInteresting - 1) (receiveAndRunTestCase False)
+        case firstFailure of
+          Left (e :: SomeException) -> throwIO e
+          Right () -> unless passed $ throwIO (HegelTestFailure "Property test failed")
+      else unless passed $ throwIO (HegelTestFailure "Property test failed")
 
 
 -- ---------------------------------------------------------------------------

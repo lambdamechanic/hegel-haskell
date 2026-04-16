@@ -31,6 +31,6 @@ main = do
   let minSize = getIntParam params "min_size"
   let maxSize = getIntParam params "max_size"
   testCases <- getTestCases
-  runHegelTest (settings testCases) $ \tc -> do
-    b <- draw tc (binary minSize maxSize)
+  runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
+    b <- draw tc (binary def { rangeMin = minSize, rangeMax = maxSize })
     writeMetrics [("length", show (BS.length b))]

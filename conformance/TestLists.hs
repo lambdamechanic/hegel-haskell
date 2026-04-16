@@ -39,13 +39,13 @@ main = do
   let minVal = getIntParam params "min_value"
   let maxVal = getIntParam params "max_value"
   testCases <- getTestCases
-  runHegelTest (settings testCases) $ \tc -> do
+  runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
     -- Use gfilter (const True) to force the CompositeList path, which sends
     -- new_collection and collection_more commands. This is required so that
     -- the error-mode conformance tests (stop_test_on_collection_more,
     -- stop_test_on_new_collection) work correctly.
-    let elemGen = gfilter (const True) (integers minVal maxVal)
-    let listGen = lists elemGen minSize maxSize
+    let elemGen = gfilter (const True) (integers def { rangeMin = minVal, rangeMax = maxVal })
+    let listGen = lists elemGen def { rangeMin = minSize, rangeMax = maxSize }
     items <- draw tc listGen
     let len = length items
     let minElem = if null items then Nothing else Just (minimum items)

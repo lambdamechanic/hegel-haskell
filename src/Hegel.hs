@@ -5,21 +5,29 @@
 -- = Getting started
 --
 -- @
+-- import Data.Default (def)
 -- import Hegel
 --
 -- main :: IO ()
 -- main = 'runHegelTest_' $ \\tc -> do
---   n <- 'draw' tc ('integers' Nothing Nothing)
---   assert (n == n)
+--   n <- 'draw' tc ('integers' def)
+--   assert (n == n) "integer not equal to itself"
 -- @
 module Hegel
   ( -- * Running tests
     runHegelTest,
     runHegelTest_,
     TestCase,
-    Settings (..),
+    Settings
+      ( settingsTestCases
+      , settingsVerbosity
+      , settingsSeed
+      , settingsDerandomize
+      , settingsDatabase
+      , settingsSuppressHealthCheck
+      ),
     defaultSettings,
-    settings,
+    def,
     HealthCheck (..),
     Verbosity (..),
     Database (..),
@@ -27,6 +35,8 @@ module Hegel
     -- * Drawing values
     draw,
     assume,
+    assert,
+    failure,
     note,
     target,
 
@@ -40,6 +50,8 @@ module Hegel
     booleans,
     integers,
     floats,
+    RangeOpts (..),
+    defaultRangeOpts,
     FloatOpts (..),
     defaultFloatOpts,
     text,
@@ -81,20 +93,29 @@ module Hegel
   )
 where
 
+import Data.Default (def)
 import Hegel.Client
   ( AssumeRejected (..),
     DataExhausted (..),
     Database (..),
     HealthCheck (..),
     HegelTestFailure (..),
-    Settings (..),
+    Settings
+      ( settingsTestCases
+      , settingsVerbosity
+      , settingsSeed
+      , settingsDerandomize
+      , settingsDatabase
+      , settingsSuppressHealthCheck
+      ),
     TestCase,
     Verbosity (..),
     assume,
+    assert,
     defaultSettings,
     note,
-    settings,
     target,
+    failure,
   )
 import Hegel.Conformance (getTestCases, writeMetrics)
 import Hegel.Generator (Generator, draw, flatMap, gfilter, gmap)
@@ -110,11 +131,13 @@ import Hegel.Generator.Combinators
   )
 import Hegel.Generator.Primitives
   ( FloatOpts (..),
+    RangeOpts (..),
     binary,
     booleans,
     dates,
     datetimes,
     defaultFloatOpts,
+    defaultRangeOpts,
     domains,
     emails,
     floats,

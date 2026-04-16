@@ -31,7 +31,7 @@ getBoolParam m k = getBool =<< Map.lookup k m
     getBool _ = Nothing
 
 getBoolParamDefault :: Map.Map String Value -> String -> Bool -> Bool
-getBoolParamDefault m k def = fromMaybe def (getBoolParam m k)
+getBoolParamDefault m k defaultValue = fromMaybe defaultValue (getBoolParam m k)
 
 -- | Format a float for JSON output. NaN becomes "null", +Inf becomes "1e308",
 -- -Inf becomes "-1e308", otherwise show the number.
@@ -55,16 +55,19 @@ main = do
   let allowNan = getBoolParam params "allow_nan"
   let allowInf = getBoolParam params "allow_infinity"
   let opts =
-        defaultFloatOpts
-          { floatMinValue = minVal,
-            floatMaxValue = maxVal,
+        def
+          { floatBounds =
+              RangeOpts
+                { rangeMin = minVal,
+                  rangeMax = maxVal
+                },
             floatExcludeMin = excludeMin,
             floatExcludeMax = excludeMax,
             floatAllowNan = allowNan,
             floatAllowInfinity = allowInf
           }
   testCases <- getTestCases
-  runHegelTest (settings testCases) $ \tc -> do
+  runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
     v <- draw tc (floats opts)
     writeMetrics
       [ ("value", formatFloat v),

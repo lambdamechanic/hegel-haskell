@@ -26,7 +26,7 @@ getIntParam m k = round <$> (getNumber =<< Map.lookup k m)
     getNumber _ = Nothing
 
 getIntParamDefault :: Map.Map String Value -> String -> Int -> Int
-getIntParamDefault m k def = fromMaybe def (getIntParam m k)
+getIntParamDefault m k defaultValue = fromMaybe defaultValue (getIntParam m k)
 
 getTextParam :: Map.Map String Value -> String -> Maybe Text
 getTextParam m k = getText =<< Map.lookup k m
@@ -45,14 +45,14 @@ main = do
   let keyType = fromMaybe "integer" (getTextParam params "key_type")
   let minKey = getIntParamDefault params "min_key" (-1000)
   let maxKey = getIntParamDefault params "max_key" 1000
-  let minValue = getIntParamDefault params "min_value" (-1000)
-  let maxValue = getIntParamDefault params "max_value" 1000
+  let minValBound = getIntParamDefault params "min_value" (-1000)
+  let maxValBound = getIntParamDefault params "max_value" 1000
   testCases <- getTestCases
   if keyType == "string"
-    then runHegelTest (settings testCases) $ \tc -> do
-      let keyGen = text (Just 1) (Just 10)
-      let valGen = integers (Just minValue) (Just maxValue)
-      let mapGen = hashmaps keyGen valGen (Just minSize) (Just maxSize)
+    then runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
+      let keyGen = text def { rangeMin = Just 1, rangeMax = Just 10 }
+      let valGen = integers def { rangeMin = Just minValBound, rangeMax = Just maxValBound }
+      let mapGen = hashmaps keyGen valGen def { rangeMin = Just minSize, rangeMax = Just maxSize }
       pairs <- draw tc mapGen
       let len = length pairs
       let vals = map snd pairs
@@ -65,10 +65,10 @@ main = do
           ("min_value", intOrNull minVal),
           ("max_value", intOrNull maxVal)
         ]
-    else runHegelTest (settings testCases) $ \tc -> do
-      let keyGen = integers (Just minKey) (Just maxKey)
-      let valGen = integers (Just minValue) (Just maxValue)
-      let mapGen = hashmaps keyGen valGen (Just minSize) (Just maxSize)
+    else runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
+      let keyGen = integers def { rangeMin = Just minKey, rangeMax = Just maxKey }
+      let valGen = integers def { rangeMin = Just minValBound, rangeMax = Just maxValBound }
+      let mapGen = hashmaps keyGen valGen def { rangeMin = Just minSize, rangeMax = Just maxSize }
       pairs <- draw tc mapGen
       let len = length pairs
       let keys = map fst pairs
