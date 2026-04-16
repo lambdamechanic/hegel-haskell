@@ -185,6 +185,43 @@ findHegel = do
 
 
 -- ---------------------------------------------------------------------------
+-- CI detection
+-- ---------------------------------------------------------------------------
+
+-- | CI environment variables to check for auto-detection. Each entry is
+-- @(varName, expectedValue)@ where 'Nothing' means "any value".
+ciVars :: [(String, Maybe String)]
+ciVars =
+  [ ("CI", Nothing)
+  , ("TF_BUILD", Just "true")
+  , ("BUILDKITE", Just "true")
+  , ("CIRCLECI", Just "true")
+  , ("CIRRUS_CI", Just "true")
+  , ("CODEBUILD_BUILD_ID", Nothing)
+  , ("GITHUB_ACTIONS", Just "true")
+  , ("GITLAB_CI", Nothing)
+  , ("HEROKU_TEST_RUN_ID", Nothing)
+  , ("TEAMCITY_VERSION", Nothing)
+  ]
+
+-- | Returns 'True' if a CI environment is detected.
+isInCI :: IO Bool
+isInCI = anyM checkVar ciVars
+ where
+  checkVar (key, expected) = do
+    val <- lookupEnv key
+    pure $ case (val, expected) of
+      (Just _, Nothing)   -> True
+      (Just v, Just expV) -> v == expV
+      (Nothing, _)        -> False
+
+  anyM _ [] = pure False
+  anyM f (x : xs) = do
+    b <- f x
+    if b then pure True else anyM f xs
+
+
+-- ---------------------------------------------------------------------------
 -- Session state
 -- ---------------------------------------------------------------------------
 
@@ -309,21 +346,36 @@ cleanupSession = modifyMVar_ globalSession cleanup
 -- Running tests
 -- ---------------------------------------------------------------------------
 
+-- | Computes the initial settings for a test run.
+--
+-- In CI environments, Hegel starts from deterministic, stateless defaults by
+-- enabling derandomization and disabling the example database.
+initialSettingsForRun :: IO Settings
+initialSettingsForRun = do
+  inCI <- isInCI
+  pure $
+    if inCI
+      then
+        defaultSettings
+          { settingsDerandomize = True
+          , settingsDatabase = Disabled
+          }
+      else defaultSettings
+
 -- | Runs a property test using the shared hegel process.
 -- Ensures the session is started, then delegates to 'Client.runTest'.
-runHegelTest :: Settings -> (TestCase -> IO ()) -> IO ()
-runHegelTest stgs testFn = do
+runHegelTest :: (Settings -> Settings) -> (TestCase -> IO ()) -> IO ()
+runHegelTest configure testFn = do
+  effectiveSettings <- configure <$> initialSettingsForRun
   startSession
   session <- readMVar globalSession
   case sessionClient session of
-    Just client -> runTest client stgs testFn
+    Just client -> runTest client effectiveSettings testFn
     Nothing     -> fail "Failed to start hegel session"
 
--- | Runs a property test using default settings.
+-- | Runs a property test using the initial runtime defaults unchanged.
 runHegelTest_ :: (TestCase -> IO ()) -> IO ()
-runHegelTest_ testFn = do
-  stgs <- defaultSettings
-  runHegelTest stgs testFn
+runHegelTest_ = runHegelTest id
 
 
 -- ---------------------------------------------------------------------------

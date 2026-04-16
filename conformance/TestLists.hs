@@ -39,7 +39,7 @@ main = do
   let minVal = getIntParam params "min_value"
   let maxVal = getIntParam params "max_value"
   testCases <- getTestCases
-  runHegelTest (settings testCases) $ \tc -> do
+  runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
     -- Use gfilter (const True) to force the CompositeList path, which sends
     -- new_collection and collection_more commands. This is required so that
     -- the error-mode conformance tests (stop_test_on_collection_more,

@@ -67,7 +67,7 @@ main = do
             floatAllowInfinity = allowInf
           }
   testCases <- getTestCases
-  runHegelTest (settings testCases) $ \tc -> do
+  runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
     v <- draw tc (floats opts)
     writeMetrics
       [ ("value", formatFloat v),

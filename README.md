@@ -51,7 +51,19 @@ reported value should be the smallest failing example and the call site should
 point at the failed `assert`.
 
 If you need to customize the number of test cases or other settings, use
-`runHegelTest` with an explicit `Settings` value.
+`runHegelTest` with a settings modifier:
+
+```haskell
+main :: IO ()
+main =
+  runHegelTest
+    (\settings -> settings { settingsTestCases = 500 })
+    $ \tc -> do
+      n <- draw tc (integers def)
+      assert (n >= 0) "expected a non-negative integer"
+```
+
+`runHegelTest_` is just shorthand for `runHegelTest id`.
 
 ## Test framework integration
 

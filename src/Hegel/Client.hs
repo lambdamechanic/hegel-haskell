@@ -22,9 +22,15 @@ module Hegel.Client
     -- * Verbosity and database settings
   , Verbosity (..)
   , Database (..)
-  , Settings (..)
+  , Settings
+      ( settingsTestCases
+      , settingsVerbosity
+      , settingsSeed
+      , settingsDerandomize
+      , settingsDatabase
+      , settingsSuppressHealthCheck
+      )
   , defaultSettings
-  , settings
 
     -- * Test case state
   , TestCase (..)
@@ -50,6 +56,7 @@ import Codec.CBOR.Term (Term (..))
 import Control.Concurrent.MVar
 import Control.Exception hiding (assert)
 import Control.Monad (replicateM_, when, unless, void)
+import Data.Default (Default (def))
 import Data.IORef
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -62,7 +69,6 @@ import GHC.Stack
   , prettyCallStack
   , withFrozenCallStack
   )
-import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
 
 import Hegel.Connection
@@ -156,66 +162,20 @@ data Settings = Settings
   , settingsSuppressHealthCheck :: [HealthCheck]
   } deriving (Show, Eq)
 
-
--- ---------------------------------------------------------------------------
--- CI detection
--- ---------------------------------------------------------------------------
-
--- | CI environment variables to check for auto-detection. Each entry is
--- @(varName, expectedValue)@ where 'Nothing' means "any value".
-ciVars :: [(String, Maybe String)]
-ciVars =
-  [ ("CI", Nothing)
-  , ("TF_BUILD", Just "true")
-  , ("BUILDKITE", Just "true")
-  , ("CIRCLECI", Just "true")
-  , ("CIRRUS_CI", Just "true")
-  , ("CODEBUILD_BUILD_ID", Nothing)
-  , ("GITHUB_ACTIONS", Just "true")
-  , ("GITLAB_CI", Nothing)
-  , ("HEROKU_TEST_RUN_ID", Nothing)
-  , ("TEAMCITY_VERSION", Nothing)
-  ]
-
--- | Returns 'True' if a CI environment is detected.
-isInCI :: IO Bool
-isInCI = anyM checkVar ciVars
- where
-  checkVar (key, expected) = do
-    val <- lookupEnv key
-    pure $ case (val, expected) of
-      (Just _, Nothing)  -> True
-      (Just v, Just expV) -> v == expV
-      (Nothing, _)       -> False
-  anyM _ []     = pure False
-  anyM f (x:xs) = do
-    b <- f x
-    if b then pure True else anyM f xs
-
--- | Creates settings with defaults. Detects CI environments automatically.
-defaultSettings :: IO Settings
-defaultSettings = do
-  inCI <- isInCI
-  pure Settings
+instance Default Settings where
+  def = Settings
     { settingsTestCases = 100
     , settingsVerbosity = Normal
     , settingsSeed = Nothing
-    , settingsDerandomize = inCI
-    , settingsDatabase = if inCI then Disabled else Unset
+    , settingsDerandomize = False
+    , settingsDatabase = Unset
     , settingsSuppressHealthCheck = []
     }
 
--- | Convenience: create settings with the given number of test cases
--- and non-CI defaults for other fields.
-settings :: Int -> Settings
-settings n = Settings
-  { settingsTestCases = n
-  , settingsVerbosity = Normal
-  , settingsSeed = Nothing
-  , settingsDerandomize = False
-  , settingsDatabase = Unset
-  , settingsSuppressHealthCheck = []
-  }
+
+-- | Pure baseline settings before any runtime-specific overrides are applied.
+defaultSettings :: Settings
+defaultSettings = def
 
 
 -- ---------------------------------------------------------------------------

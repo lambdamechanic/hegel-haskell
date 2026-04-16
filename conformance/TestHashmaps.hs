@@ -49,7 +49,7 @@ main = do
   let maxValBound = getIntParamDefault params "max_value" 1000
   testCases <- getTestCases
   if keyType == "string"
-    then runHegelTest (settings testCases) $ \tc -> do
+    then runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
       let keyGen = text def { rangeMin = Just 1, rangeMax = Just 10 }
       let valGen = integers def { rangeMin = Just minValBound, rangeMax = Just maxValBound }
       let mapGen = hashmaps keyGen valGen def { rangeMin = Just minSize, rangeMax = Just maxSize }
@@ -65,7 +65,7 @@ main = do
           ("min_value", intOrNull minVal),
           ("max_value", intOrNull maxVal)
         ]
-    else runHegelTest (settings testCases) $ \tc -> do
+    else runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
       let keyGen = integers def { rangeMin = Just minKey, rangeMax = Just maxKey }
       let valGen = integers def { rangeMin = Just minValBound, rangeMax = Just maxValBound }
       let mapGen = hashmaps keyGen valGen def { rangeMin = Just minSize, rangeMax = Just maxSize }

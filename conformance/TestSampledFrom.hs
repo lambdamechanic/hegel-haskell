@@ -27,6 +27,6 @@ main = do
   params <- parseParams
   let options = getIntArray params "options"
   testCases <- getTestCases
-  runHegelTest (settings testCases) $ \tc -> do
+  runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
     v <- draw tc (sampledFrom options)
     writeMetrics [("value", show v)]

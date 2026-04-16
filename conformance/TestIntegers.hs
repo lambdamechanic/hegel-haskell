@@ -30,6 +30,6 @@ main = do
   let minVal = getIntParam params "min_value"
   let maxVal = getIntParam params "max_value"
   testCases <- getTestCases
-  runHegelTest (settings testCases) $ \tc -> do
+  runHegelTest (\settings -> settings { settingsTestCases = testCases }) $ \tc -> do
     n <- draw tc (integers def { rangeMin = minVal, rangeMax = maxVal })
     writeMetrics [("value", show n)]

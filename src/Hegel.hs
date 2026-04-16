@@ -18,9 +18,15 @@ module Hegel
     runHegelTest,
     runHegelTest_,
     TestCase,
-    Settings (..),
+    Settings
+      ( settingsTestCases
+      , settingsVerbosity
+      , settingsSeed
+      , settingsDerandomize
+      , settingsDatabase
+      , settingsSuppressHealthCheck
+      ),
     defaultSettings,
-    settings,
     def,
     HealthCheck (..),
     Verbosity (..),
@@ -94,14 +100,20 @@ import Hegel.Client
     Database (..),
     HealthCheck (..),
     HegelTestFailure (..),
-    Settings (..),
+    Settings
+      ( settingsTestCases
+      , settingsVerbosity
+      , settingsSeed
+      , settingsDerandomize
+      , settingsDatabase
+      , settingsSuppressHealthCheck
+      ),
     TestCase,
     Verbosity (..),
     assume,
     assert,
     defaultSettings,
     note,
-    settings,
     target,
     failure,
   )
