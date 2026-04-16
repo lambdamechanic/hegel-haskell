@@ -25,6 +25,38 @@ main = runHegelTest_ $ \tc -> do
 Hegel generates 100 random input pairs and reports the minimal counterexample
 if it finds one.
 
+## Example failure output
+
+If a property is wrong:
+
+```haskell
+import Hegel
+
+main :: IO ()
+main =
+  runHegelTest
+    ( (settings 100)
+        { settingsDerandomize = True
+        , settingsDatabase = Disabled
+        }
+    )
+    $ \tc -> do
+      n <- draw tc (integers def { rangeMin = Just 0, rangeMax = Just 100 })
+      assert (n == 0) ("expected zero, got n = " ++ show n)
+```
+
+you will see output like:
+
+```text
+expected zero, got n = 1
+CallStack (from HasCallStack):
+  assert, called at Main.hs:13:7 in main:Main
+```
+
+The exact path and stack formatting depend on how you run the program, but the
+reported value should be the smallest failing example and the call site should
+point at the failed `assert`.
+
 ## Test framework integration
 
 `runHegelTest` throws exceptions on failure, so it works with any test
