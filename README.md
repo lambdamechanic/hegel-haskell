@@ -22,8 +22,8 @@ main = runHegelTest_ $ \tc -> do
   assert (a + b == b + a) "addition should be commutative"
 ```
 
-Hegel generates 100 random input pairs and reports the minimal counterexample
-if it finds one.
+By default, Hegel generates 100 random input pairs and reports the minimal
+counterexample if it finds one.
 
 ## Example failure output
 
@@ -33,16 +33,9 @@ If a property is wrong:
 import Hegel
 
 main :: IO ()
-main =
-  runHegelTest
-    ( (settings 100)
-        { settingsDerandomize = True
-        , settingsDatabase = Disabled
-        }
-    )
-    $ \tc -> do
-      n <- draw tc (integers def { rangeMin = Just 0, rangeMax = Just 100 })
-      assert (n == 0) ("expected zero, got n = " ++ show n)
+main = runHegelTest_ $ \tc -> do
+  n <- draw tc (integers def { rangeMin = Just 0, rangeMax = Just 100 })
+  assert (n == 0) ("expected zero, got n = " ++ show n)
 ```
 
 you will see output like:
@@ -56,6 +49,9 @@ CallStack (from HasCallStack):
 The exact path and stack formatting depend on how you run the program, but the
 reported value should be the smallest failing example and the call site should
 point at the failed `assert`.
+
+If you need to customize the number of test cases or other settings, use
+`runHegelTest` with an explicit `Settings` value.
 
 ## Test framework integration
 
