@@ -45,7 +45,17 @@ spec = do
       runHegelTest (settings 10) $ \tc -> do
         _ <- draw tc booleans
         _ <- draw tc (integers def { rangeMin = Just 0, rangeMax = Just 100 })
-        _ <- draw tc (floats def { floatAllowNan = Just False, floatAllowInfinity = Just False })
+        _ <-
+          draw
+            tc
+            ( floats def
+                { floatBounds =
+                    RangeOpts
+                      { rangeMin = Just 0.0,
+                        rangeMax = Just 1.0
+                      }
+                }
+            )
         _ <- draw tc (text def { rangeMax = Just 50 })
         _ <- draw tc (binary def { rangeMax = Just 50 })
         pure ()

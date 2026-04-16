@@ -56,8 +56,11 @@ main = do
   let allowInf = getBoolParam params "allow_infinity"
   let opts =
         def
-          { floatMinValue = minVal,
-            floatMaxValue = maxVal,
+          { floatBounds =
+              RangeOpts
+                { rangeMin = minVal,
+                  rangeMax = maxVal
+                },
             floatExcludeMin = excludeMin,
             floatExcludeMax = excludeMax,
             floatAllowNan = allowNan,

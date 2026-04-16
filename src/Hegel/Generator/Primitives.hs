@@ -111,15 +111,13 @@ defaultRangeOpts = def
 --
 -- Schema: @{\"type\": \"integer\", \"min_value\"?: N, \"max_value\"?: N}@
 integers :: RangeOpts Int -> Generator Int
-integers opts =
+integers RangeOpts {rangeMin = minVal, rangeMax = maxVal} =
   case (minVal, maxVal) of
     (Just lo, Just hi) | lo > hi ->
       error $ "integers: max_value=" ++ show hi ++ " < min_value=" ++ show lo
     _ -> ()
   `seq` Basic (TMap pairs) extractInt
   where
-    minVal = rangeMin opts
-    maxVal = rangeMax opts
     pairs = catMaybes
       [ Just (TString "type", TString "integer")
       , fmap (\v -> (TString "min_value", TInt v)) minVal
@@ -128,8 +126,7 @@ integers opts =
 
 -- | Options for the floating-point generator.
 data FloatOpts = FloatOpts
-  { floatMinValue      :: !(Maybe Double)
-  , floatMaxValue      :: !(Maybe Double)
+  { floatBounds        :: !(RangeOpts Double)
   , floatExcludeMin    :: !Bool
   , floatExcludeMax    :: !Bool
   , floatAllowNan      :: !(Maybe Bool)
@@ -138,8 +135,7 @@ data FloatOpts = FloatOpts
 
 instance Default FloatOpts where
   def = FloatOpts
-    { floatMinValue      = Nothing
-    , floatMaxValue      = Nothing
+    { floatBounds        = def
     , floatExcludeMin    = False
     , floatExcludeMax    = False
     , floatAllowNan      = Nothing
@@ -162,13 +158,19 @@ defaultFloatOpts = def
 -- * @allow_nan@: 'True' only when no bounds are set
 -- * @allow_infinity@: 'True' when at most one bound is set
 floats :: FloatOpts -> Generator Double
-floats opts =
+floats FloatOpts
+  { floatBounds = RangeOpts {rangeMin = minVal, rangeMax = maxVal}
+  , floatExcludeMin = excludeMin
+  , floatExcludeMax = excludeMax
+  , floatAllowNan = allowNan
+  , floatAllowInfinity = allowInfinity
+  } =
   -- Validation
   (if effAllowNan && (hasMin || hasMax)
      then error "floats: cannot have allow_nan=True with min_value or max_value"
      else ())
   `seq`
-  (case (floatMinValue opts, floatMaxValue opts) of
+  (case (minVal, maxVal) of
      (Just lo, Just hi) | lo > hi ->
        error $ "floats: no floats between min_value=" ++ show lo
             ++ " and max_value=" ++ show hi
@@ -180,32 +182,32 @@ floats opts =
   `seq`
   Basic (TMap pairs) extractFloat
   where
-    hasMin = isJust (floatMinValue opts)
-    hasMax = isJust (floatMaxValue opts)
-    effAllowNan = case floatAllowNan opts of
+    hasMin = isJust minVal
+    hasMax = isJust maxVal
+    effAllowNan = case allowNan of
       Just v  -> v
       Nothing -> not hasMin && not hasMax
-    effAllowInfinity = case floatAllowInfinity opts of
+    effAllowInfinity = case allowInfinity of
       Just v  -> v
       Nothing -> not hasMin || not hasMax
     pairs =
       [ (TString "type",           TString "float")
       , (TString "allow_nan",      TBool effAllowNan)
       , (TString "allow_infinity", TBool effAllowInfinity)
-      , (TString "exclude_min",    TBool (floatExcludeMin opts))
-      , (TString "exclude_max",    TBool (floatExcludeMax opts))
+      , (TString "exclude_min",    TBool excludeMin)
+      , (TString "exclude_max",    TBool excludeMax)
       , (TString "width",          TInt 64)
       ]
       ++ catMaybes
-      [ fmap (\v -> (TString "min_value", TDouble v)) (floatMinValue opts)
-      , fmap (\v -> (TString "max_value", TDouble v)) (floatMaxValue opts)
+      [ fmap (\v -> (TString "min_value", TDouble v)) minVal
+      , fmap (\v -> (TString "max_value", TDouble v)) maxVal
       ]
 
 -- | Generator for Unicode text strings.
 --
 -- Schema: @{\"type\": \"string\", \"min_size\": N, \"max_size\"?: N}@
 text :: RangeOpts Int -> Generator Text
-text opts =
+text RangeOpts {rangeMin = minSize, rangeMax = maxSize} =
   (if ms < 0
      then error $ "text: min_size=" ++ show ms ++ " must be non-negative"
      else ())
@@ -219,8 +221,6 @@ text opts =
   `seq`
   Basic (TMap pairs) extractText
   where
-    minSize = rangeMin opts
-    maxSize = rangeMax opts
     ms = fromMaybe 0 minSize
     pairs = catMaybes
       [ Just (TString "type",     TString "string")
@@ -232,7 +232,7 @@ text opts =
 --
 -- Schema: @{\"type\": \"binary\", \"min_size\": N, \"max_size\"?: N}@
 binary :: RangeOpts Int -> Generator ByteString
-binary opts =
+binary RangeOpts {rangeMin = minSize, rangeMax = maxSize} =
   (if ms < 0
      then error $ "binary: min_size=" ++ show ms ++ " must be non-negative"
      else ())
@@ -246,8 +246,6 @@ binary opts =
   `seq`
   Basic (TMap pairs) extractBytes
   where
-    minSize = rangeMin opts
-    maxSize = rangeMax opts
     ms = fromMaybe 0 minSize
     pairs = catMaybes
       [ Just (TString "type",     TString "binary")
