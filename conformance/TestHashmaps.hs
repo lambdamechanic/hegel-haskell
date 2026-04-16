@@ -45,14 +45,14 @@ main = do
   let keyType = fromMaybe "integer" (getTextParam params "key_type")
   let minKey = getIntParamDefault params "min_key" (-1000)
   let maxKey = getIntParamDefault params "max_key" 1000
-  let minValue = getIntParamDefault params "min_value" (-1000)
-  let maxValue = getIntParamDefault params "max_value" 1000
+  let minValBound = getIntParamDefault params "min_value" (-1000)
+  let maxValBound = getIntParamDefault params "max_value" 1000
   testCases <- getTestCases
   if keyType == "string"
     then runHegelTest (settings testCases) $ \tc -> do
-      let keyGen = text def { minValue = Just 1, maxValue = Just 10 }
-      let valGen = integers def { minValue = Just minValue, maxValue = Just maxValue }
-      let mapGen = hashmaps keyGen valGen def { minValue = Just minSize, maxValue = Just maxSize }
+      let keyGen = text def { rangeMin = Just 1, rangeMax = Just 10 }
+      let valGen = integers def { rangeMin = Just minValBound, rangeMax = Just maxValBound }
+      let mapGen = hashmaps keyGen valGen def { rangeMin = Just minSize, rangeMax = Just maxSize }
       pairs <- draw tc mapGen
       let len = length pairs
       let vals = map snd pairs
@@ -66,9 +66,9 @@ main = do
           ("max_value", intOrNull maxVal)
         ]
     else runHegelTest (settings testCases) $ \tc -> do
-      let keyGen = integers def { minValue = Just minKey, maxValue = Just maxKey }
-      let valGen = integers def { minValue = Just minValue, maxValue = Just maxValue }
-      let mapGen = hashmaps keyGen valGen def { minValue = Just minSize, maxValue = Just maxSize }
+      let keyGen = integers def { rangeMin = Just minKey, rangeMax = Just maxKey }
+      let valGen = integers def { rangeMin = Just minValBound, rangeMax = Just maxValBound }
+      let mapGen = hashmaps keyGen valGen def { rangeMin = Just minSize, rangeMax = Just maxSize }
       pairs <- draw tc mapGen
       let len = length pairs
       let keys = map fst pairs

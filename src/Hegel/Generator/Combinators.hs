@@ -64,8 +64,8 @@ sampledFrom options =
   let n   = length options
       arr = listArray (0, n - 1) options
   in fmap (arr !) (integers def
-      { minValue = Just 0
-      , maxValue = Just (n - 1)
+      { rangeMin = Just 0
+      , rangeMax = Just (n - 1)
       })
 
 -- ----------------------------------------------------------------------------

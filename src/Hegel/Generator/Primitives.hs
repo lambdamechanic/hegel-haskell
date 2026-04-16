@@ -88,16 +88,19 @@ booleans = Basic
   (TMap [(TString "type", TString "boolean")])
   extractBool
 
--- | Generic min/max bounds used by range-limited generators.
+-- | Generic lower and upper bounds used by range-limited generators.
+--
+-- Collection-like generators interpret these as schema @min_size@ and
+-- @max_size@ bounds.
 data RangeOpts a = RangeOpts
-  { minValue :: Maybe a
-  , maxValue :: Maybe a
+  { rangeMin :: Maybe a
+  , rangeMax :: Maybe a
   } deriving (Eq, Show)
 
 instance Default (RangeOpts a) where
   def = RangeOpts
-    { minValue = Nothing
-    , maxValue = Nothing
+    { rangeMin = Nothing
+    , rangeMax = Nothing
     }
 
 -- | Default range options with no explicit bounds.
@@ -115,8 +118,8 @@ integers opts =
     _ -> ()
   `seq` Basic (TMap pairs) extractInt
   where
-    minVal = minValue opts
-    maxVal = maxValue opts
+    minVal = rangeMin opts
+    maxVal = rangeMax opts
     pairs = catMaybes
       [ Just (TString "type", TString "integer")
       , fmap (\v -> (TString "min_value", TInt v)) minVal
@@ -216,8 +219,8 @@ text opts =
   `seq`
   Basic (TMap pairs) extractText
   where
-    minSize = minValue opts
-    maxSize = maxValue opts
+    minSize = rangeMin opts
+    maxSize = rangeMax opts
     ms = fromMaybe 0 minSize
     pairs = catMaybes
       [ Just (TString "type",     TString "string")
@@ -243,8 +246,8 @@ binary opts =
   `seq`
   Basic (TMap pairs) extractBytes
   where
-    minSize = minValue opts
-    maxSize = maxValue opts
+    minSize = rangeMin opts
+    maxSize = rangeMax opts
     ms = fromMaybe 0 minSize
     pairs = catMaybes
       [ Just (TString "type",     TString "binary")

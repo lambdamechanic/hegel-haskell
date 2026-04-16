@@ -17,8 +17,8 @@ import Hegel
 
 main :: IO ()
 main = runHegelTest_ $ \tc -> do
-  a <- draw tc (integers def { minValue = Just (-1000), maxValue = Just 1000 })
-  b <- draw tc (integers def { minValue = Just (-1000), maxValue = Just 1000 })
+  a <- draw tc (integers def { rangeMin = Just (-1000), rangeMax = Just 1000 })
+  b <- draw tc (integers def { rangeMin = Just (-1000), rangeMax = Just 1000 })
   assert (a + b == b + a)
 ```
 

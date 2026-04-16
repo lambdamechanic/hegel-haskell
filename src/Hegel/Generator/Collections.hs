@@ -62,8 +62,8 @@ lists elements opts =
     Nothing ->
       CompositeList elements ms maxSize
   where
-    minSize = minValue opts
-    maxSize = maxValue opts
+    minSize = rangeMin opts
+    maxSize = rangeMax opts
 
 -- ----------------------------------------------------------------------------
 -- Hashmaps
@@ -112,5 +112,5 @@ hashmaps keys values opts =
         _            -> error "hashmaps: expected [k, v] pair from server"
   in Basic (TMap pairs) transform
   where
-    minSize = minValue opts
-    maxSize = maxValue opts
+    minSize = rangeMin opts
+    maxSize = rangeMax opts
