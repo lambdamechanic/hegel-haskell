@@ -50,6 +50,34 @@ jobs:
             exit 1
           fi
 
+          # Compare dotted numeric versions without relying on GNU sort -V.
+          version_is_greater() {
+            local lhs=$1 rhs=$2
+            local -a lhs_parts rhs_parts
+            local max_parts i lhs_part rhs_part
+
+            IFS='.' read -r -a lhs_parts <<< "$lhs"
+            IFS='.' read -r -a rhs_parts <<< "$rhs"
+            max_parts=${#lhs_parts[@]}
+            if (( ${#rhs_parts[@]} > max_parts )); then
+              max_parts=${#rhs_parts[@]}
+            fi
+
+            for ((i = 0; i < max_parts; i++)); do
+              lhs_part="${lhs_parts[i]:-0}"
+              rhs_part="${rhs_parts[i]:-0}"
+
+              if (( 10#$lhs_part > 10#$rhs_part )); then
+                return 0
+              fi
+              if (( 10#$lhs_part < 10#$rhs_part )); then
+                return 1
+              fi
+            done
+
+            return 1
+          }
+
           if [[ "$current_version" == "$base_version" ]]; then
             package_name="$(awk -F: '/^name:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$cabal_file")"
             package_url="https://hackage.haskell.org/package/${package_name}-${base_version}/${package_name}.cabal"
@@ -63,8 +91,7 @@ jobs:
             exit 0
           fi
 
-          highest_version="$(printf '%s\n%s\n' "$base_version" "$current_version" | sort -V | tail -n 1)"
-          if [[ "$highest_version" != "$current_version" ]]; then
+          if ! version_is_greater "$current_version" "$base_version"; then
             echo "::error file=${cabal_file#./}::Package version must increase. Base version is $base_version, current version is $current_version."
             exit 1
           fi
