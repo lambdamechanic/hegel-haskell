@@ -63,21 +63,15 @@ jobs:
           echo "name=$package_name" >> "$GITHUB_OUTPUT"
           echo "version=$package_version" >> "$GITHUB_OUTPUT"
 
-      - name: Verify Hackage credentials are configured
+      - name: Verify Hackage token is configured
         env:
           HACKAGE_TOKEN: ${{ secrets.HACKAGE_TOKEN }}
-          HACKAGE_USERNAME: ${{ secrets.HACKAGE_USERNAME }}
-          HACKAGE_PASSWORD: ${{ secrets.HACKAGE_PASSWORD }}
         run: |
           if [[ -n "${HACKAGE_TOKEN:-}" ]]; then
             exit 0
           fi
 
-          if [[ -n "${HACKAGE_USERNAME:-}" && -n "${HACKAGE_PASSWORD:-}" ]]; then
-            exit 0
-          fi
-
-          echo "::error::Missing Hackage credentials. Set HACKAGE_TOKEN or both HACKAGE_USERNAME and HACKAGE_PASSWORD."
+          echo "::error::Missing HACKAGE_TOKEN."
           exit 1
 
       - name: Check whether this version is already on Hackage
@@ -110,8 +104,6 @@ jobs:
         if: steps.hackage.outputs.published != 'true'
         env:
           HACKAGE_TOKEN: ${{ secrets.HACKAGE_TOKEN }}
-          HACKAGE_USERNAME: ${{ secrets.HACKAGE_USERNAME }}
-          HACKAGE_PASSWORD: ${{ secrets.HACKAGE_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -130,8 +122,6 @@ jobs:
         if: steps.hackage.outputs.published != 'true'
         env:
           HACKAGE_TOKEN: ${{ secrets.HACKAGE_TOKEN }}
-          HACKAGE_USERNAME: ${{ secrets.HACKAGE_USERNAME }}
-          HACKAGE_PASSWORD: ${{ secrets.HACKAGE_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail

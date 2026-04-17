@@ -23,25 +23,17 @@ if [[ $# -lt 1 ]]; then
   exit 1
 fi
 
-if [[ -n "${HACKAGE_TOKEN:-}" ]]; then
-  cabal_config="$(mktemp)"
-  cleanup_paths+=("$cabal_config")
-  chmod 600 "$cabal_config"
-  cabal --config-file="$cabal_config" user-config init --force
-  printf 'token: %s\n' "$HACKAGE_TOKEN" >>"$cabal_config"
-  upload_cmd=(cabal --config-file="$cabal_config")
-elif [[ -n "${HACKAGE_USERNAME:-}" && -n "${HACKAGE_PASSWORD:-}" ]]; then
-  cabal_config="$(mktemp)"
-  cleanup_paths+=("$cabal_config")
-  chmod 600 "$cabal_config"
-  cabal --config-file="$cabal_config" user-config init --force
-  printf 'username: %s\n' "$HACKAGE_USERNAME" >>"$cabal_config"
-  printf 'password: %s\n' "$HACKAGE_PASSWORD" >>"$cabal_config"
-  upload_cmd=(cabal --config-file="$cabal_config")
-else
-  echo "Set HACKAGE_TOKEN or both HACKAGE_USERNAME and HACKAGE_PASSWORD." >&2
+if [[ -z "${HACKAGE_TOKEN:-}" ]]; then
+  echo "Set HACKAGE_TOKEN." >&2
   exit 1
 fi
+
+cabal_config="$(mktemp)"
+cleanup_paths+=("$cabal_config")
+chmod 600 "$cabal_config"
+cabal --config-file="$cabal_config" user-config init --force
+printf 'token: %s\n' "$HACKAGE_TOKEN" >>"$cabal_config"
+upload_cmd=(cabal --config-file="$cabal_config")
 
 upload_output="$(mktemp)"
 cleanup_paths+=("$upload_output")

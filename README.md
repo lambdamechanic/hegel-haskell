@@ -98,10 +98,7 @@ just check       # Full CI: test + conformance
 After `CI` passes on `main`, GitHub Actions will publish the version from
 `hegel.cabal` to Hackage and upload Haddock documentation.
 
-Before enabling that workflow, add either:
-
-- `HACKAGE_TOKEN`
-- `HACKAGE_USERNAME` and `HACKAGE_PASSWORD`
+Before enabling that workflow, add the repository secret `HACKAGE_TOKEN`.
 
 Once the current `main` version has been published on Hackage, PRs intended
 for merge to `main` must bump `version:` in `hegel.cabal`. The release
