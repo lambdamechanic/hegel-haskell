@@ -1,0 +1,137 @@
+name: Release to Hackage
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: self-hosted
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get install -y libgmp-dev zlib1g-dev
+
+      - name: Set up Haskell
+        uses: haskell-actions/setup@v2.10.3
+        with:
+          ghc-version: "9.12.2"
+          cabal-version: "latest"
+
+      - name: Read package metadata
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cabal_file="$(find . -maxdepth 1 -name '*.cabal' | sort | head -n 1)"
+          if [[ -z "$cabal_file" ]]; then
+            echo "No .cabal file found at the repository root." >&2
+            exit 1
+          fi
+
+          package_name="$(awk -F: '/^name:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$cabal_file")"
+          package_version="$(awk -F: '/^version:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$cabal_file")"
+
+          if [[ -z "$package_name" || -z "$package_version" ]]; then
+            echo "Could not read package metadata from $cabal_file." >&2
+            exit 1
+          fi
+
+          echo "cabal_file=${cabal_file#./}" >> "$GITHUB_OUTPUT"
+          echo "name=$package_name" >> "$GITHUB_OUTPUT"
+          echo "version=$package_version" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Hackage token is configured
+        env:
+          HACKAGE_TOKEN: ${{ secrets.HACKAGE_TOKEN }}
+        run: |
+          if [[ -n "${HACKAGE_TOKEN:-}" ]]; then
+            exit 0
+          fi
+
+          echo "::error::Missing HACKAGE_TOKEN."
+          exit 1
+
+      - name: Check whether this version is already on Hackage
+        id: hackage
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          package_url="https://hackage.haskell.org/package/${{ steps.package.outputs.name }}-${{ steps.package.outputs.version }}/${{ steps.package.outputs.name }}.cabal"
+          if curl --silent --show-error --fail --head "$package_url" >/dev/null; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "Package ${{ steps.package.outputs.name }}-${{ steps.package.outputs.version }} is already published on Hackage."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update Cabal package index
+        if: steps.hackage.outputs.published != 'true'
+        run: cabal update
+
+      - name: Build source distribution
+        if: steps.hackage.outputs.published != 'true'
+        run: cabal sdist
+
+      - name: Build Haddock bundle for Hackage
+        if: steps.hackage.outputs.published != 'true'
+        run: cabal haddock --haddock-for-hackage all --enable-documentation
+
+      - name: Upload source package to Hackage
+        if: steps.hackage.outputs.published != 'true'
+        env:
+          HACKAGE_TOKEN: ${{ secrets.HACKAGE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          tarballs=(dist-newstyle/sdist/*.tar.gz)
+          if [[ ${#tarballs[@]} -ne 1 ]]; then
+            echo "Expected exactly one source tarball, found ${#tarballs[@]}." >&2
+            printf '%s\n' "${tarballs[@]}"
+            exit 1
+          fi
+
+          ./.github/scripts/hackage-upload.sh --publish "${tarballs[0]}"
+
+      - name: Upload Haddock documentation to Hackage
+        if: steps.hackage.outputs.published != 'true'
+        env:
+          HACKAGE_TOKEN: ${{ secrets.HACKAGE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          doc_tarballs=(dist-newstyle/*-docs.tar.gz)
+          if [[ ${#doc_tarballs[@]} -ne 1 ]]; then
+            echo "Expected exactly one Haddock tarball, found ${#doc_tarballs[@]}." >&2
+            printf '%s\n' "${doc_tarballs[@]}"
+            exit 1
+          fi
+
+          ./.github/scripts/hackage-upload.sh --publish --documentation "${doc_tarballs[0]}"
