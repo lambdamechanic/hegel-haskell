@@ -13,7 +13,7 @@ cleanup() {
 
 duplicate_upload_error() {
   local output_file=$1
-  grep -qiE 'already exists|already been uploaded|duplicate' "$output_file"
+  grep -qiE '\(409\): Conflict|version already exists|already been uploaded' "$output_file"
 }
 
 trap cleanup EXIT
