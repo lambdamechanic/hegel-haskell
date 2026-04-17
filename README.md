@@ -106,5 +106,5 @@ Before enabling that workflow, add either:
 Once the current `main` version has been published on Hackage, PRs intended
 for merge to `main` must bump `version:` in `hegel.cabal`. The release
 workflow skips uploads for versions that are already on Hackage, which makes
-reruns safe and surfaces version collisions as a process issue to fix in the
-next PR.
+reruns safe. Version collisions are caught during PR CI so the package
+version is bumped before merge.
