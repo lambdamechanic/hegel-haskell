@@ -27,14 +27,14 @@ if [[ -n "${HACKAGE_TOKEN:-}" ]]; then
   cabal_config="$(mktemp)"
   cleanup_paths+=("$cabal_config")
   chmod 600 "$cabal_config"
-  cabal user-config init --force --file="$cabal_config" \
+  cabal --config-file="$cabal_config" user-config init --force \
     --augment="token: $HACKAGE_TOKEN" >/dev/null
   upload_cmd=(cabal --config-file="$cabal_config")
 elif [[ -n "${HACKAGE_USERNAME:-}" && -n "${HACKAGE_PASSWORD:-}" ]]; then
   cabal_config="$(mktemp)"
   cleanup_paths+=("$cabal_config")
   chmod 600 "$cabal_config"
-  cabal user-config init --force --file="$cabal_config" \
+  cabal --config-file="$cabal_config" user-config init --force \
     --augment="username: $HACKAGE_USERNAME" \
     --augment="password: $HACKAGE_PASSWORD" >/dev/null
   upload_cmd=(cabal --config-file="$cabal_config")
